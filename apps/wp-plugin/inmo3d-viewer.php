@@ -13,6 +13,7 @@ if (!defined('ABSPATH')) {
 function inmo3d_render_tour_shortcode($atts) {
     $atts = shortcode_atts(
         array(
+            'id'     => '',
             'slug'   => '',
             'host'   => 'https://app.inmo3d.local',
             'height' => '600px',
@@ -22,9 +23,10 @@ function inmo3d_render_tour_shortcode($atts) {
         'inmo3d_tour'
     );
 
-    $slug = sanitize_title($atts['slug']);
+    $identifier = !empty($atts['slug']) ? $atts['slug'] : $atts['id'];
+    $slug = sanitize_title($identifier);
     if (empty($slug)) {
-        return '<!-- INMO3D: missing slug attribute -->';
+        return '<!-- INMO3D: missing id or slug attribute -->';
     }
 
     $base_host = esc_url_raw(rtrim($atts['host'], '/'));

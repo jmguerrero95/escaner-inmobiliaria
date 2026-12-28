@@ -139,7 +139,10 @@ export async function GET(
       },
       floorplan: property.floorplan_json ?? null,
       telemetry: property.telemetry_json ?? null,
-      layers_config: property.layers_config_json,
+      layers_config: {
+        ...property.layers_config_json,
+        floorplan_2d: property.layers_config_json?.floorplan_2d ?? true,
+      },
     };
 
     const cspHeader = buildFrameAncestorsCsp(tenant.allowed_domains);

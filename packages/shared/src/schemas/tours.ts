@@ -48,6 +48,7 @@ export const tourManifestSchema = z.object({
     wifi_heatmap: z.boolean(),
     solar_simulator: z.boolean(),
     measurements: z.boolean(),
+    floorplan_2d: z.boolean().optional().default(true),
     hd_hotspots: z.boolean(),
   }),
 });

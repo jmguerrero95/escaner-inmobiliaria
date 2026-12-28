@@ -122,6 +122,7 @@ export interface PropertyLayersConfig {
   wifi_heatmap: boolean;
   solar_simulator: boolean;
   measurements: boolean;
+  floorplan_2d?: boolean;
   hd_hotspots: boolean;
 }
 
