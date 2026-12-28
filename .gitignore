@@ -21,6 +21,7 @@ dist/
 # Python Worker
 apps/worker-python/.venv/
 apps/worker-python/bin/
+apps/worker-python/target/
 __pycache__/
 *.py[cod]
 .pytest_cache/
