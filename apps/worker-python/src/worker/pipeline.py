@@ -46,7 +46,7 @@ class ReconstructionPipeline:
         stages.extend(
             [
                 "gaussian_splatting_reconstruction",
-                "compress_spz_and_extract_mesh_glb",
+                "export_splat_and_extract_mesh_glb",
                 "upload_relative_artifacts",
             ]
         )
@@ -60,13 +60,15 @@ class ReconstructionPipeline:
             feature_flags_used=self.flags.model_dump(),
             executed_stages=stages,
             duration_seconds=duration,
-            # CRITICAL RULE: Return only relative artifact paths
+            # CRITICAL RULE: Return only relative artifact paths.
+            # Primary output is uncompressed `.splat` for native @react-three/drei <Splat />.
             output_relative_files={
-                "splat_file": "model.spz",
+                "splat_file": "model.splat",
                 "mesh_file": "mesh.glb",
+                "fallback_360_path": "fallback_360.jpg",
             },
             metadata={
                 "base_relative_path": base_relative_path,
-                "mode": "skeleton_phase_1",
+                "mode": "skeleton_phase_2_hardened",
             },
         )

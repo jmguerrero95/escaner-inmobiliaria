@@ -7,5 +7,6 @@ export * from './schemas/uploads';
 export * from './schemas/tours';
 export * from './schemas/migration';
 export * from './schemas/capture';
+export * from './schemas/jobs';
 export * from './schemas/admin';
 export * from './schemas/dashboard';

@@ -5,16 +5,22 @@ import {
   canAccessAdminRoute,
   canAccessDashboardRoute,
 } from '@/lib/auth/permissions';
+import { viewerCspCache } from '@/lib/cache/csp-cache';
 
-async function resolveViewerCsp(slug: string): Promise<string> {
+async function resolveViewerCsp(slug: string): Promise<{ csp: string; cacheStatus: 'HIT' | 'MISS' | 'BYPASS' }> {
   if (!slug || slug === 'demo') {
-    return "frame-ancestors 'self'";
+    return { csp: "frame-ancestors 'self'", cacheStatus: 'BYPASS' };
+  }
+
+  const cached = viewerCspCache.get(slug);
+  if (cached) {
+    return { csp: cached, cacheStatus: 'HIT' };
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceKey) {
-    return "frame-ancestors 'self'";
+    return { csp: "frame-ancestors 'self'", cacheStatus: 'BYPASS' };
   }
 
   try {
@@ -30,7 +36,7 @@ async function resolveViewerCsp(slug: string): Promise<string> {
     });
 
     if (!res.ok) {
-      return "frame-ancestors 'self'";
+      return { csp: "frame-ancestors 'self'", cacheStatus: 'BYPASS' };
     }
 
     const rows = (await res.json()) as Array<{
@@ -41,21 +47,24 @@ async function resolveViewerCsp(slug: string): Promise<string> {
       ? tenantField[0]?.allowed_domains
       : tenantField?.allowed_domains;
 
-    return buildFrameAncestorsCsp(allowedDomains ?? []);
+    const csp = buildFrameAncestorsCsp(allowedDomains ?? []);
+    viewerCspCache.set(slug, csp);
+    return { csp, cacheStatus: 'MISS' };
   } catch {
-    return "frame-ancestors 'self'";
+    return { csp: "frame-ancestors 'self'", cacheStatus: 'BYPASS' };
   }
 }
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. Public viewer routes with dynamic CSP frame-ancestors
+  // 1. Public viewer routes with dynamic CSP frame-ancestors (5-min Edge cache)
   if (pathname.startsWith('/viewer/')) {
     const slug = pathname.split('/')[2] ?? '';
-    const csp = await resolveViewerCsp(slug);
+    const { csp, cacheStatus } = await resolveViewerCsp(slug);
     const response = NextResponse.next();
     response.headers.set('Content-Security-Policy', csp);
+    response.headers.set('X-INMO3D-CSP-Cache', cacheStatus);
     return response;
   }
 

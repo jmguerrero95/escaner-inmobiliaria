@@ -36,11 +36,29 @@ export interface IStorageAdapter {
   resolveAssetUrl(key: string, expiresInSeconds?: number): Promise<string>;
 }
 
+export interface RenderJobDispatchPayload {
+  job_id: string;
+  tenant_id: string;
+  property_id: string;
+  base_relative_path: string;
+  callback_url: string;
+  cleanup_raw_on_complete: boolean;
+  feature_flags?: Record<string, boolean>;
+  output_upload_urls: {
+    splat_url: string;
+    mesh_url: string;
+    fallback_360_url: string;
+  };
+}
+
 export interface IComputeAdapter {
   readonly providerId: string;
   readonly providerName: string;
   ping(): Promise<{ ok: boolean; status: number; body: unknown; latencyMs: number }>;
   submitTestJob(): Promise<{ ok: boolean; status: number; body: unknown; latencyMs: number }>;
+  submitRenderJob(
+    payload: RenderJobDispatchPayload
+  ): Promise<{ ok: boolean; status: number; body: unknown; latencyMs: number }>;
 }
 
 export interface IAiAdapter {

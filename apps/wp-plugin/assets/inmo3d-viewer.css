@@ -1,0 +1,88 @@
+.inmo3d-frame-wrap,
+.inmo3d-facade {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #020617;
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.25);
+}
+
+.inmo3d-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.inmo3d-facade {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inmo3d-facade-bg {
+  position: absolute;
+  inset: 0;
+  background-color: #0f172a;
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.65);
+  transition: transform 0.35s ease, filter 0.35s ease;
+}
+
+.inmo3d-facade:hover .inmo3d-facade-bg {
+  transform: scale(1.03);
+  filter: brightness(0.8);
+}
+
+.inmo3d-facade-overlay {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  padding: 24px;
+  color: #f8fafc;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.inmo3d-facade-badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.2);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #bae6fd;
+}
+
+.inmo3d-facade-title {
+  font-size: 20px;
+  font-weight: 700;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+.inmo3d-facade-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: #0ea5e9;
+  color: #020617;
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(14, 165, 233, 0.35);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.inmo3d-facade:hover .inmo3d-facade-btn {
+  background: #38bdf8;
+  transform: translateY(-1px);
+}

@@ -18,9 +18,14 @@ class TestJobPayload(BaseModel):
 
 
 class RenderJobPayload(BaseModel):
+    job_id: str | None = None
     tenant_id: str
     property_id: str
     base_relative_path: str
+    callback_url: str | None = None
+    cleanup_raw_on_complete: bool = True
+    feature_flags: dict[str, bool] | None = None
+    output_upload_urls: dict[str, str] | None = None
 
 
 def verify_token(authorization: str | None = Header(default=None)) -> None:

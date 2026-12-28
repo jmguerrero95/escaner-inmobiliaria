@@ -27,6 +27,9 @@ class WorkerSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     worker_api_token: str = Field(default="dev-worker-token", alias="WORKER_API_TOKEN")
+    worker_webhook_secret: str = Field(
+        default="dev-webhook-secret", alias="WORKER_WEBHOOK_SECRET"
+    )
     worker_feature_flags_path: str = Field(
         default="config/feature_flags.json", alias="WORKER_FEATURE_FLAGS_PATH"
     )

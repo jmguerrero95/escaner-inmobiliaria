@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { TelemetryData } from '@inmo3d/shared';
+import { decodeSpzToSplatBuffer } from '@/lib/viewer/spz-decoder';
 
 export type CameraMode = 'first_person' | 'dollhouse';
 export type HeatmapMode = 'none' | 'cellular' | 'wifi';
@@ -131,73 +132,51 @@ function MetricMeshLayer({
   );
 }
 
-function SpzPointCloudLayer({
+function SpzSplatLayer({
   url,
   onError,
 }: {
   url: string;
   onError: (reason: string) => void;
 }) {
-  const [geometry, setGeometry] = useState<THREE.BufferGeometry | null>(null);
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    async function loadSpz() {
+    let createdUrl: string | null = null;
+
+    async function loadSpzAsSplat() {
       try {
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const buffer = await res.arrayBuffer();
-
-        // Attempt gzip decompression for .spz blobs when supported
-        let rawBytes = new Uint8Array(buffer);
-        if (
-          rawBytes[0] === 0x1f &&
-          rawBytes[1] === 0x8b &&
-          typeof DecompressionStream !== 'undefined'
-        ) {
-          const ds = new DecompressionStream('gzip');
-          const stream = new Blob([rawBytes]).stream().pipeThrough(ds);
-          rawBytes = new Uint8Array(await new Response(stream).arrayBuffer());
+        const splatBytes = await decodeSpzToSplatBuffer(buffer);
+        const splatCopy = new Uint8Array(splatBytes.byteLength);
+        splatCopy.set(splatBytes);
+        const blob = new Blob([splatCopy], { type: 'application/octet-stream' });
+        createdUrl = URL.createObjectURL(blob);
+        if (!cancelled) {
+          setBlobUrl(createdUrl);
         }
-
-        // Standard 32-byte splat stride check fallback
-        if (rawBytes.byteLength < 64) {
-          throw new Error('SPZ payload demasiado pequeño');
+      } catch (err) {
+        if (!cancelled) {
+          const detail = err instanceof Error ? err.message : 'Error decodificando .spz';
+          onError(`${detail} — cambiando a respaldo 360°`);
         }
-        const view = new DataView(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
-        const stride = 32;
-        const count = Math.min(20000, Math.floor(rawBytes.byteLength / stride));
-        const positions = new Float32Array(count * 3);
-        const colors = new Float32Array(count * 3);
-        for (let i = 0; i < count; i++) {
-          const off = i * stride;
-          positions[i * 3] = view.getFloat32(off, true);
-          positions[i * 3 + 1] = view.getFloat32(off + 4, true);
-          positions[i * 3 + 2] = view.getFloat32(off + 8, true);
-          colors[i * 3] = rawBytes[off + 24] / 255;
-          colors[i * 3 + 1] = rawBytes[off + 25] / 255;
-          colors[i * 3 + 2] = rawBytes[off + 26] / 255;
-        }
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-        if (!cancelled) setGeometry(geo);
-      } catch {
-        if (!cancelled) onError('Error decodificando .spz — cambiando a respaldo 360°');
       }
     }
-    loadSpz();
+
+    loadSpzAsSplat();
     return () => {
       cancelled = true;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
     };
   }, [url, onError]);
 
-  if (!geometry) return null;
-  return (
-    <points geometry={geometry}>
-      <pointsMaterial size={0.04} vertexColors sizeAttenuation />
-    </points>
-  );
+  if (!blobUrl) return null;
+  return <Splat src={blobUrl} />;
 }
 
 function ProceduralDemoApartment({
@@ -574,7 +553,7 @@ export function TourScene3D(props: TourScene3DProps) {
       {splatUrl ? (
         <SplatErrorBoundary onError={onSplatError}>
           {isSpz ? (
-            <SpzPointCloudLayer url={splatUrl} onError={onSplatError} />
+            <SpzSplatLayer url={splatUrl} onError={onSplatError} />
           ) : (
             <Splat src={splatUrl} />
           )}
