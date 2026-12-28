@@ -14,6 +14,10 @@ dist/
 .env.local
 .env.*.local
 
+# Private local credentials (NEVER commit)
+.secrets.local.md
+*.secrets.local.*
+
 # Python Worker
 apps/worker-python/.venv/
 apps/worker-python/bin/
