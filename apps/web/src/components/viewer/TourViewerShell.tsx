@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -92,20 +92,28 @@ export function TourViewerShell({
       return;
     }
     if (!slug) return;
+    const controller = new AbortController();
     const qs = previewProvider ? `?preview_provider=${encodeURIComponent(previewProvider)}` : '';
     setLoading(true);
     setError(null);
 
-    fetch(`/api/tours/${encodeURIComponent(slug)}/manifest${qs}`)
+    fetch(`/api/tours/${encodeURIComponent(slug)}/manifest${qs}`, {
+      signal: controller.signal,
+    })
       .then(async (res) => {
         const json = await res.json();
         if (!res.ok) throw new Error(json?.error?.message ?? `HTTP ${res.status}`);
         setManifest(json as TourManifest);
       })
       .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
         setError(err instanceof Error ? err.message : 'Error cargando el recorrido 3D');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
   }, [isDemo, slug, previewProvider]);
 
   const floorplan = (manifest?.floorplan ?? null) as FloorplanData | null;
@@ -123,23 +131,34 @@ export function TourViewerShell({
     [manifest, activeHotspotId]
   );
 
-  function handleMeasurePoint(pt: [number, number, number]) {
-    if (!pendingPoint) {
-      setPendingPoint(pt);
-      return;
-    }
-    const distanceMeters = euclideanDistance(pendingPoint, pt);
-    setMeasurements((prev) => [
-      ...prev,
-      {
-        id: `${Date.now()}`,
-        start: pendingPoint,
-        end: pt,
-        distanceMeters,
-      },
-    ]);
-    setPendingPoint(null);
-  }
+  const handleMeasurePoint = useCallback(
+    (pt: [number, number, number]) => {
+      if (!pendingPoint) {
+        setPendingPoint(pt);
+        return;
+      }
+      const distanceMeters = euclideanDistance(pendingPoint, pt);
+      setMeasurements((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}`,
+          start: pendingPoint,
+          end: pt,
+          distanceMeters,
+        },
+      ]);
+      setPendingPoint(null);
+    },
+    [pendingPoint]
+  );
+
+  const handleSplatError = useCallback((reason: string) => {
+    setSplatFallbackReason(reason);
+  }, []);
+
+  const handleSelectHotspot = useCallback((id: string) => {
+    setActiveHotspotId(id);
+  }, []);
 
   function handleSelectRoom(room: FloorplanRoom) {
     setActiveRoomId(room.id);
@@ -211,8 +230,8 @@ export function TourViewerShell({
           onMeasurePoint={handleMeasurePoint}
           hotspotsVisible={Boolean(layers.hd_hotspots && hotspotsVisible)}
           hotspots={manifest.assets.hd_hotspots}
-          onSelectHotspot={setActiveHotspotId}
-          onSplatError={(reason) => setSplatFallbackReason(reason)}
+          onSelectHotspot={handleSelectHotspot}
+          onSplatError={handleSplatError}
         />
       )}
 

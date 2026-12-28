@@ -67,6 +67,17 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
+    // Idempotency guard against webhook retries
+    if (jobRaw.status === 'completed' && payload.status === 'completed') {
+      return NextResponse.json({
+        ok: true,
+        idempotent_replay: true,
+        job_id: payload.job_id,
+        status: 'completed',
+        deleted_raw_objects: 0,
+      });
+    }
+
     const nowIso = new Date().toISOString();
     const jobUpdates: Record<string, unknown> = {
       status: payload.status,
@@ -131,24 +142,18 @@ export async function POST(request: Request): Promise<NextResponse> {
         .select('*')
         .single();
 
-      // Increment compute provider monthly job counter
+      // Atomic monthly job counter increment (no read-modify-write race condition)
       if (jobRaw.compute_provider_id) {
-        const { data: providerRow } = await admin
-          .from('infrastructure_providers')
-          .select('current_monthly_jobs')
-          .eq('id', jobRaw.compute_provider_id)
-          .single();
-        if (providerRow) {
-          await admin
-            .from('infrastructure_providers')
-            .update({
-              current_monthly_jobs: Number(providerRow.current_monthly_jobs || 0) + 1,
-            })
-            .eq('id', jobRaw.compute_provider_id);
+        const { error: incErr } = await admin.rpc('increment_provider_monthly_jobs', {
+          p_provider_id: jobRaw.compute_provider_id,
+          p_delta: 1,
+        });
+        if (incErr) {
+          console.error('[WORKER_CALLBACK] increment_provider_monthly_jobs failed:', incErr.message);
         }
       }
 
-      // Optional cleanup of raw capture frames/depth to control S3 storage cost
+      // Optional batch cleanup of raw capture frames/depth on active (and mirror target if dual_write)
       if (payload.cleanup_raw_frames && propRaw) {
         const property = propRaw as PropertyRecord;
         const { data: tenantRaw } = await admin
@@ -158,16 +163,17 @@ export async function POST(request: Request): Promise<NextResponse> {
           .single();
 
         if (tenantRaw) {
-          const { active: storageAdapter } = await resolveTenantStorageAdapters(
-            tenantRaw as TenantRecord
-          );
-          for (const folder of ['frames/', 'depth/']) {
-            const objects = await storageAdapter.listObjects(
-              `${property.base_relative_path}/${folder}`
-            );
-            for (const obj of objects) {
-              await storageAdapter.deleteObject(obj.key);
-              deletedRawObjects += 1;
+          const { active: activeStorage, target: targetStorage } =
+            await resolveTenantStorageAdapters(tenantRaw as TenantRecord);
+          const adapters = targetStorage ? [activeStorage, targetStorage] : [activeStorage];
+          for (const adapter of adapters) {
+            for (const folder of ['frames/', 'depth/']) {
+              const objects = await adapter.listObjects(
+                `${property.base_relative_path}/${folder}`
+              );
+              if (objects.length > 0) {
+                deletedRawObjects += await adapter.deleteObjects(objects.map((o) => o.key));
+              }
             }
           }
         }

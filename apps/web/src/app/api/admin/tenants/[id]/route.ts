@@ -8,7 +8,7 @@ import {
 import { canPromoteOrAssignProvider } from '@/lib/auth/permissions';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireSuperAdmin } from '@/lib/supabase/auth';
-import { ApiError, handleApiError } from '@/lib/supabase/errors';
+import { ApiError, assertUuid, handleApiError, parseJsonBody } from '@/lib/supabase/errors';
 
 async function assertVerifiedProviderOverride(
   providerId: string | null | undefined,
@@ -50,7 +50,8 @@ export async function PATCH(
   try {
     await requireSuperAdmin(request);
     const { id } = await context.params;
-    const payload = updateTenantAdminSchema.parse(await request.json());
+    assertUuid(id, 'tenant_id');
+    const payload = updateTenantAdminSchema.parse(await parseJsonBody(request));
 
     await Promise.all([
       assertVerifiedProviderOverride(payload.storage_provider_override_id, 'storage_s3'),

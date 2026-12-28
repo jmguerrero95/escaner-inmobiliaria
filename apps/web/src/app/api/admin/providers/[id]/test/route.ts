@@ -9,7 +9,7 @@ import {
 } from '@/lib/providers/provider-resolver';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireSuperAdmin } from '@/lib/supabase/auth';
-import { handleApiError } from '@/lib/supabase/errors';
+import { assertUuid, handleApiError } from '@/lib/supabase/errors';
 
 const SANDBOX_PAYLOAD_BYTES = 10 * 1024; // Exactly 10 KB
 
@@ -20,6 +20,7 @@ export async function POST(
   try {
     await requireSuperAdmin(request);
     const { id } = await context.params;
+    assertUuid(id, 'provider_id');
     const provider = await getProviderById(id);
 
     const checks: ProviderTestResult['checks'] = [];
@@ -73,7 +74,7 @@ export async function POST(
             : `Missing Access-Control-Allow-Origin for Origin "${testOrigin}"`,
         });
 
-        verified = checks.every((c) => c.passed);
+        verified = false;
       } catch (err) {
         errorMessage = err instanceof Error ? err.message : 'S3 sandbox test failed';
         checks.push({ name: 's3_exception', passed: false, detail: errorMessage });
@@ -94,6 +95,8 @@ export async function POST(
           });
         }
       }
+      // Compute verified AFTER cleanup check so buckets missing DELETE perms cannot pass
+      verified = checks.length > 0 && checks.every((c) => c.passed);
     } else if (provider.type === 'compute_gpu') {
       const adapter = await createComputeAdapter(provider);
       try {

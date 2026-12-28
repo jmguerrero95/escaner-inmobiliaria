@@ -27,6 +27,7 @@ export interface IStorageAdapter {
   getObjectBytes(key: string): Promise<StorageObjectData>;
   putObject(key: string, body: Uint8Array, contentType: string): Promise<{ etag: string | null }>;
   deleteObject(key: string): Promise<void>;
+  deleteObjects(keys: string[]): Promise<number>;
   getPresignedUploadUrl(
     key: string,
     contentType: string,

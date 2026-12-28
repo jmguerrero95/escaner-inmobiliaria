@@ -1,5 +1,6 @@
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
   ListObjectsV2Command,
@@ -192,6 +193,30 @@ export class S3StorageAdapter implements IStorageAdapter {
         Key: key,
       })
     );
+  }
+
+  async deleteObjects(keys: string[]): Promise<number> {
+    if (keys.length === 0) return 0;
+    let deleted = 0;
+    const chunkSize = 1000;
+    for (let i = 0; i < keys.length; i += chunkSize) {
+      const chunk = keys.slice(i, i + chunkSize);
+      for (const k of chunk) {
+        assertSafeKey(k);
+      }
+      const res = await this.client.send(
+        new DeleteObjectsCommand({
+          Bucket: this.bucket,
+          Delete: {
+            Objects: chunk.map((Key) => ({ Key })),
+            Quiet: true,
+          },
+        })
+      );
+      const errorCount = res.Errors?.length ?? 0;
+      deleted += Math.max(0, chunk.length - errorCount);
+    }
+    return deleted;
   }
 
   async getPresignedUploadUrl(

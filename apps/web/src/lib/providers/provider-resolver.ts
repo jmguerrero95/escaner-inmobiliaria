@@ -39,22 +39,33 @@ export async function getProviderById(providerId: string): Promise<Infrastructur
 /**
  * Resolves the effective provider for a tenant:
  * uses tenant override if non-null, otherwise falls back to the Global Default.
+ * Accepts either a tenantId or an already-loaded TenantRecord to avoid redundant queries.
  */
 export async function resolveProviderForTenant(
-  tenantId: string,
+  tenantOrId: string | TenantRecord,
   type: ProviderType
 ): Promise<ResolvedProvider> {
   const admin = getSupabaseAdminClient();
-  const { data: tenant, error: tenantError } = await admin
-    .from('tenants')
-    .select(
-      'id, storage_provider_override_id, compute_provider_override_id, ai_provider_override_id'
-    )
-    .eq('id', tenantId)
-    .single();
+  let tenant: Pick<
+    TenantRecord,
+    'id' | 'storage_provider_override_id' | 'compute_provider_override_id' | 'ai_provider_override_id'
+  >;
 
-  if (tenantError || !tenant) {
-    throw new ApiError(404, 'TENANT_NOT_FOUND', `Tenant ${tenantId} not found`);
+  if (typeof tenantOrId === 'string') {
+    const { data, error: tenantError } = await admin
+      .from('tenants')
+      .select(
+        'id, storage_provider_override_id, compute_provider_override_id, ai_provider_override_id'
+      )
+      .eq('id', tenantOrId)
+      .single();
+
+    if (tenantError || !data) {
+      throw new ApiError(404, 'TENANT_NOT_FOUND', `Tenant ${tenantOrId} not found`);
+    }
+    tenant = data;
+  } else {
+    tenant = tenantOrId;
   }
 
   const overrideId =
@@ -166,7 +177,7 @@ export async function resolveTenantStorageAdapters(tenant: TenantRecord): Promis
   activeProvider: InfrastructureProviderRecord;
   targetProvider: InfrastructureProviderRecord | null;
 }> {
-  const { provider: activeProvider } = await resolveProviderForTenant(tenant.id, 'storage_s3');
+  const { provider: activeProvider } = await resolveProviderForTenant(tenant, 'storage_s3');
   const active = await createStorageAdapter(activeProvider);
 
   const shouldDualWrite =

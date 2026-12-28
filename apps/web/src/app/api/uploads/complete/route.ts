@@ -12,12 +12,13 @@ import {
 } from '@/lib/providers/provider-resolver';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireAuth } from '@/lib/supabase/auth';
-import { ApiError, handleApiError } from '@/lib/supabase/errors';
+import { ApiError, handleApiError, parseJsonBody } from '@/lib/supabase/errors';
+import { runWithConcurrency } from '@/lib/utils/concurrency';
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
     const { profile } = await requireAuth(request);
-    const body = completeUploadRequestSchema.parse(await request.json());
+    const body = completeUploadRequestSchema.parse(await parseJsonBody(request));
     const admin = getSupabaseAdminClient();
 
     const { data: propRaw, error: propError } = await admin
@@ -59,10 +60,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     let verifiedCount = 0;
 
     if (body.expected_files && body.expected_files.length > 0) {
-      const missing: string[] = [];
-      for (const rel of body.expected_files) {
+      const checks = await runWithConcurrency(body.expected_files, 8, async (rel) => {
         const key = joinRelativeStorageKey(property.base_relative_path, rel);
         const head = await storageAdapter.headObject(key);
+        return { rel, head };
+      });
+      const missing: string[] = [];
+      for (const { rel, head } of checks) {
         if (!head) {
           missing.push(rel);
         } else {
@@ -95,7 +99,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     // 2. Resolve compute provider (tenant override or global default)
     const { provider: computeProvider } = await resolveProviderForTenant(
-      tenant.id,
+      tenant,
       'compute_gpu'
     );
 

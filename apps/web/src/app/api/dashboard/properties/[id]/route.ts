@@ -7,7 +7,7 @@ import {
 import { canArchiveProperty } from '@/lib/auth/permissions';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireAuth } from '@/lib/supabase/auth';
-import { ApiError, handleApiError } from '@/lib/supabase/errors';
+import { ApiError, assertUuid, handleApiError, parseJsonBody } from '@/lib/supabase/errors';
 
 export async function PATCH(
   request: Request,
@@ -16,7 +16,8 @@ export async function PATCH(
   try {
     const { profile } = await requireAuth(request);
     const { id } = await context.params;
-    const payload = updatePropertyDashboardSchema.parse(await request.json());
+    assertUuid(id, 'property_id');
+    const payload = updatePropertyDashboardSchema.parse(await parseJsonBody(request));
     const admin = getSupabaseAdminClient();
 
     const { data: propRaw, error: propError } = await admin
@@ -35,15 +36,20 @@ export async function PATCH(
       throw new ApiError(403, 'FORBIDDEN', 'No tienes acceso a esta propiedad.');
     }
 
-    if (profile.role !== 'super_admin') {
+    let tenantMaxActive = 0;
+    if (profile.role !== 'super_admin' || payload.status === 'ready') {
       const { data: tenant } = await admin
         .from('tenants')
-        .select('status')
+        .select('status, max_active_properties')
         .eq('id', prop.tenant_id)
         .single();
-      if ((tenant?.status as TenantStatus | undefined) === 'suspended') {
+      if (
+        profile.role !== 'super_admin' &&
+        (tenant?.status as TenantStatus | undefined) === 'suspended'
+      ) {
         throw new ApiError(403, 'TENANT_SUSPENDED', 'Tu cuenta está suspendida.');
       }
+      tenantMaxActive = Number(tenant?.max_active_properties ?? 0);
     }
 
     if (payload.status !== undefined && !canArchiveProperty(profile.role)) {
@@ -52,6 +58,30 @@ export async function PATCH(
         'FORBIDDEN',
         'Solo tenant_admin puede archivar o reactivar propiedades.'
       );
+    }
+
+    // Prevent skipping processing pipeline or exceeding active property quota on unarchive
+    if (payload.status === 'ready') {
+      if (prop.status !== 'archived') {
+        throw new ApiError(
+          409,
+          'INVALID_STATUS_TRANSITION',
+          'Solo puedes reactivar a "ready" una propiedad que esté archivada.'
+        );
+      }
+      const { data: activeCount, error: countErr } = await admin.rpc('count_active_properties', {
+        p_tenant_id: prop.tenant_id,
+      });
+      if (countErr) {
+        throw new ApiError(500, 'QUOTA_CHECK_FAILED', countErr.message);
+      }
+      if (typeof activeCount === 'number' && activeCount >= tenantMaxActive) {
+        throw new ApiError(
+          403,
+          'QUOTA_EXCEEDED',
+          `No hay cupo disponible para reactivar esta propiedad (límite: ${tenantMaxActive}).`
+        );
+      }
     }
 
     if (profile.role === 'agent' && prop.created_by !== profile.id) {

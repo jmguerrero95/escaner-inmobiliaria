@@ -6,7 +6,7 @@ import {
 } from '@/lib/migration/mirror-engine';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireSuperAdmin } from '@/lib/supabase/auth';
-import { ApiError, handleApiError } from '@/lib/supabase/errors';
+import { ApiError, assertUuid, handleApiError, parseJsonBody } from '@/lib/supabase/errors';
 
 export async function GET(
   request: Request,
@@ -15,6 +15,7 @@ export async function GET(
   try {
     await requireSuperAdmin(request);
     const { id } = await context.params;
+    assertUuid(id, 'tenant_id');
     const admin = getSupabaseAdminClient();
 
     const { data, error } = await admin.from('tenants').select('*').eq('id', id).single();
@@ -35,7 +36,8 @@ export async function POST(
   try {
     await requireSuperAdmin(request);
     const { id } = await context.params;
-    const payload = migrateTenantRequestSchema.parse(await request.json());
+    assertUuid(id, 'tenant_id');
+    const payload = migrateTenantRequestSchema.parse(await parseJsonBody(request));
 
     const result = await executeMigrationAction(id, payload);
     return NextResponse.json(result);

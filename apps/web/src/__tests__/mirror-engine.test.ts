@@ -75,6 +75,14 @@ class InMemoryS3Adapter implements IStorageAdapter {
     this.objects.delete(key);
   }
 
+  async deleteObjects(keys: string[]): Promise<number> {
+    let deleted = 0;
+    for (const key of keys) {
+      if (this.objects.delete(key)) deleted += 1;
+    }
+    return deleted;
+  }
+
   async getPresignedUploadUrl(key: string): Promise<string> {
     return `https://${this.bucket}.example.com/${key}?upload=1`;
   }

@@ -6,18 +6,17 @@ import {
 } from '@inmo3d/shared';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireSuperAdmin } from '@/lib/supabase/auth';
-import { ApiError, handleApiError } from '@/lib/supabase/errors';
+import { ApiError, handleApiError, parseJsonBody } from '@/lib/supabase/errors';
 
 export async function GET(request: Request): Promise<NextResponse> {
   try {
     await requireSuperAdmin(request);
     const admin = getSupabaseAdminClient();
 
-    const [{ data: tenantsData, error: tenantsError }, { data: propertiesData }] =
-      await Promise.all([
-        admin.from('tenants').select('*').order('created_at', { ascending: false }),
-        admin.from('properties').select('id, tenant_id, slug, status'),
-      ]);
+    const [{ data: tenantsData, error: tenantsError }, statsResult] = await Promise.all([
+      admin.from('tenants').select('*').order('created_at', { ascending: false }),
+      admin.rpc('get_tenant_property_stats'),
+    ]);
 
     if (tenantsError) {
       throw new ApiError(500, 'TENANTS_FETCH_FAILED', tenantsError.message);
@@ -26,16 +25,33 @@ export async function GET(request: Request): Promise<NextResponse> {
     const activeCountByTenant = new Map<string, number>();
     const sampleSlugsByTenant = new Map<string, string[]>();
 
-    for (const prop of propertiesData ?? []) {
-      const tid = prop.tenant_id as string;
-      const status = prop.status as string;
-      if (['uploading', 'queued', 'processing', 'ready'].includes(status)) {
-        activeCountByTenant.set(tid, (activeCountByTenant.get(tid) ?? 0) + 1);
+    if (!statsResult.error && Array.isArray(statsResult.data)) {
+      for (const row of statsResult.data as Array<{
+        tenant_id: string;
+        active_count: number;
+        sample_slugs: string[];
+      }>) {
+        activeCountByTenant.set(row.tenant_id, Number(row.active_count ?? 0));
+        sampleSlugsByTenant.set(row.tenant_id, Array.isArray(row.sample_slugs) ? row.sample_slugs : []);
       }
-      const list = sampleSlugsByTenant.get(tid) ?? [];
-      if (list.length < 5) {
-        list.push(prop.slug as string);
-        sampleSlugsByTenant.set(tid, list);
+    } else {
+      // Bounded fallback if migration 004 RPC is not yet applied
+      const { data: propertiesData } = await admin
+        .from('properties')
+        .select('tenant_id, slug, status')
+        .order('created_at', { ascending: false })
+        .limit(5000);
+      for (const prop of propertiesData ?? []) {
+        const tid = prop.tenant_id as string;
+        const status = prop.status as string;
+        if (['uploading', 'queued', 'processing', 'ready'].includes(status)) {
+          activeCountByTenant.set(tid, (activeCountByTenant.get(tid) ?? 0) + 1);
+        }
+        const list = sampleSlugsByTenant.get(tid) ?? [];
+        if (list.length < 5) {
+          list.push(prop.slug as string);
+          sampleSlugsByTenant.set(tid, list);
+        }
       }
     }
 
@@ -59,7 +75,7 @@ export async function GET(request: Request): Promise<NextResponse> {
 export async function POST(request: Request): Promise<NextResponse> {
   try {
     await requireSuperAdmin(request);
-    const payload = createTenantSchema.parse(await request.json());
+    const payload = createTenantSchema.parse(await parseJsonBody(request));
     const admin = getSupabaseAdminClient();
 
     const maxActive = payload.max_active_properties ?? DEFAULT_PLAN_QUOTAS[payload.plan];

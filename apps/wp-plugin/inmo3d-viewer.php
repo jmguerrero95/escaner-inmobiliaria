@@ -15,13 +15,30 @@ define('INMO3D_VIEWER_VERSION', '1.0.0');
 define('INMO3D_VIEWER_URL', plugin_dir_url(__FILE__));
 define('INMO3D_VIEWER_PATH', plugin_dir_path(__FILE__));
 
+function inmo3d_sanitize_css_size($value, $fallback = '600px') {
+    $clean = trim((string) $value);
+    if (preg_match('/^\d+(\.\d+)?(px|%|vh|vw|rem|em)$/i', $clean)) {
+        return $clean;
+    }
+    return $fallback;
+}
+
+function inmo3d_sanitize_host_url($url) {
+    $clean = esc_url_raw(rtrim((string) $url, '/'));
+    $scheme = wp_parse_url($clean, PHP_URL_SCHEME);
+    if (!in_array(strtolower((string) $scheme), array('http', 'https'), true)) {
+        return 'https://app.inmo3d.local';
+    }
+    return $clean;
+}
+
 /**
  * 1. Settings Page (Ajustes -> INMO3D Visor 3D)
  */
 function inmo3d_register_settings() {
     register_setting('inmo3d_settings_group', 'inmo3d_api_host', array(
         'type'              => 'string',
-        'sanitize_callback' => 'esc_url_raw',
+        'sanitize_callback' => 'inmo3d_sanitize_host_url',
         'default'           => 'https://app.inmo3d.local',
     ));
     register_setting('inmo3d_settings_group', 'inmo3d_api_key', array(
@@ -31,7 +48,7 @@ function inmo3d_register_settings() {
     ));
     register_setting('inmo3d_settings_group', 'inmo3d_default_height', array(
         'type'              => 'string',
-        'sanitize_callback' => 'sanitize_text_field',
+        'sanitize_callback' => function ($v) { return inmo3d_sanitize_css_size($v, '600px'); },
         'default'           => '600px',
     ));
     register_setting('inmo3d_settings_group', 'inmo3d_lazy_cover', array(
@@ -159,10 +176,10 @@ function inmo3d_render_tour_html($raw_atts) {
 
     wp_enqueue_style('inmo3d-viewer-css');
 
-    $base_host = esc_url_raw(rtrim($atts['host'], '/'));
+    $base_host = inmo3d_sanitize_host_url($atts['host']);
     $src       = esc_url($base_host . '/viewer/' . rawurlencode($slug));
-    $width     = esc_attr($atts['width']);
-    $height    = esc_attr($atts['height']);
+    $width     = esc_attr(inmo3d_sanitize_css_size($atts['width'], '100%'));
+    $height    = esc_attr(inmo3d_sanitize_css_size($atts['height'], '600px'));
     $title     = esc_attr($atts['title']);
     $poster    = esc_url($atts['poster']);
     $use_lazy  = filter_var($atts['lazy'], FILTER_VALIDATE_BOOLEAN);

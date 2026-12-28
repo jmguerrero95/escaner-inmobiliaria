@@ -446,6 +446,21 @@ export function ProvidersManagerSection({
                       <ShieldAlert className="h-3.5 w-3.5" /> Pendiente de prueba
                     </span>
                   )}
+                  {Array.isArray(
+                    (p.last_test_result_json as { checks?: unknown } | null)?.checks
+                  ) && (
+                    <ul className="mt-1.5 space-y-0.5 text-[10px] text-slate-400">
+                      {(
+                        (p.last_test_result_json as {
+                          checks: Array<{ name: string; passed: boolean; detail: string }>;
+                        }).checks
+                      ).map((c) => (
+                        <li key={c.name} className={c.passed ? 'text-emerald-400/90' : 'text-rose-400'}>
+                          {c.passed ? '✓' : '✗'} {c.name}: {c.detail}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap items-center justify-end gap-2">

@@ -3,6 +3,7 @@ import {
   aiLlmConfigSchema,
   computeGpuConfigSchema,
   providerTypeSchema,
+  safeHttpUrlSchema,
   storageS3ConfigSchema,
   storageS3SecretSchema,
   tokenSecretSchema,
@@ -12,7 +13,7 @@ export const tenantPlanSchema = z.enum(['agent', 'pro', 'agency']);
 export const tenantStatusSchema = z.enum(['active', 'suspended']);
 
 export const tenantBrandingSchema = z.object({
-  logo_url: z.string().url().nullable().optional().or(z.literal('')),
+  logo_url: safeHttpUrlSchema.nullable().optional().or(z.literal('')),
   primary_color: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a 6-digit hex code')

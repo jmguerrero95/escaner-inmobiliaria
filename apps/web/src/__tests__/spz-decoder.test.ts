@@ -73,4 +73,24 @@ describe('SPZ v2 -> SPLAT decoder', () => {
     await expect(decodeSpzToSplatBuffer(new Uint8Array())).rejects.toThrow();
     await expect(decodeSpzToSplatBuffer(new Uint8Array(17))).rejects.toThrow();
   });
+
+  it('rejects SPZ payloads exceeding safe bounds (fractionalBits > 24 or huge numPoints)', async () => {
+    const hugeHeader = new Uint8Array(16);
+    const hugeView = new DataView(hugeHeader.buffer);
+    hugeView.setUint32(0, 0x5053474e, true);
+    hugeView.setUint32(4, 2, true);
+    hugeView.setUint32(8, 10_000_000, true); // exceeds 5M cap
+    hugeHeader[12] = 0;
+    hugeHeader[13] = 12;
+    await expect(decodeSpzToSplatBuffer(hugeHeader)).rejects.toThrow(/point count/i);
+
+    const badFrac = new Uint8Array(16);
+    const badView = new DataView(badFrac.buffer);
+    badView.setUint32(0, 0x5053474e, true);
+    badView.setUint32(4, 2, true);
+    badView.setUint32(8, 1, true);
+    badFrac[12] = 0;
+    badFrac[13] = 31; // > 24
+    await expect(decodeSpzToSplatBuffer(badFrac)).rejects.toThrow(/fractionalBits/i);
+  });
 });

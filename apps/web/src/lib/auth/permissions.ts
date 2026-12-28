@@ -48,3 +48,15 @@ export function canPromoteOrAssignProvider(
 ): boolean {
   return Boolean(provider && provider.is_verified === true);
 }
+
+const SAFE_INTERNAL_NEXT_REGEX = /^\/(admin|dashboard)(\/[a-zA-Z0-9/_-]*)?$/;
+
+/**
+ * Prevents open-redirect attacks on `/login?next=...` by permitting only
+ * strict internal `/admin` and `/dashboard` relative paths.
+ */
+export function sanitizeInternalNextPath(next: string | null | undefined): string | null {
+  if (!next || typeof next !== 'string') return null;
+  if (next.includes('//') || next.includes('\\') || next.includes('..')) return null;
+  return SAFE_INTERNAL_NEXT_REGEX.test(next) ? next : null;
+}

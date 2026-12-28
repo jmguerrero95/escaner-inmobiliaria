@@ -3,7 +3,7 @@ import { updateTenantBrandingSchema } from '@inmo3d/shared';
 import { canEditTenantBranding } from '@/lib/auth/permissions';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireAuth } from '@/lib/supabase/auth';
-import { ApiError, handleApiError } from '@/lib/supabase/errors';
+import { ApiError, handleApiError, parseJsonBody } from '@/lib/supabase/errors';
 
 export async function PATCH(request: Request): Promise<NextResponse> {
   try {
@@ -19,7 +19,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
       throw new ApiError(403, 'TENANT_REQUIRED', 'Usuario sin tenant asignado.');
     }
 
-    const payload = updateTenantBrandingSchema.parse(await request.json());
+    const payload = updateTenantBrandingSchema.parse(await parseJsonBody(request));
     const admin = getSupabaseAdminClient();
 
     const { data: existing, error: fetchError } = await admin

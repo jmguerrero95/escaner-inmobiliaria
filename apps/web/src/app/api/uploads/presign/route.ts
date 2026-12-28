@@ -10,12 +10,12 @@ import {
 import { resolveTenantStorageAdapters } from '@/lib/providers/provider-resolver';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireAuth } from '@/lib/supabase/auth';
-import { ApiError, handleApiError } from '@/lib/supabase/errors';
+import { ApiError, handleApiError, parseJsonBody } from '@/lib/supabase/errors';
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
     const { profile } = await requireAuth(request);
-    const body = presignUploadRequestSchema.parse(await request.json());
+    const body = presignUploadRequestSchema.parse(await parseJsonBody(request));
 
     if (profile.role !== 'super_admin' && !profile.tenant_id) {
       throw new ApiError(403, 'TENANT_REQUIRED', 'User profile is not assigned to a tenant');

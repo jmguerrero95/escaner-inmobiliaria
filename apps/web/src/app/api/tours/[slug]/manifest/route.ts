@@ -12,7 +12,7 @@ import {
   resolveProviderForTenant,
 } from '@/lib/providers/provider-resolver';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
-import { requireSuperAdmin } from '@/lib/supabase/auth';
+import { authenticateRequest, requireSuperAdmin } from '@/lib/supabase/auth';
 import { ApiError, handleApiError } from '@/lib/supabase/errors';
 
 export async function GET(
@@ -50,6 +50,17 @@ export async function GET(
     }
 
     const property = propertyData as PropertyRecord;
+
+    // Prevent unauthenticated enumeration of non-ready (draft/uploading/archived/failed) properties
+    if (property.status !== 'ready' && !isPreviewTarget) {
+      const ctx = await authenticateRequest(request);
+      const canPreviewDraft =
+        ctx && (ctx.profile.role === 'super_admin' || ctx.profile.tenant_id === property.tenant_id);
+      if (!canPreviewDraft) {
+        throw new ApiError(404, 'PROPERTY_NOT_FOUND', `Tour "${slug}" not found`);
+      }
+    }
+
     const { data: tenantData, error: tenantError } = await admin
       .from('tenants')
       .select('*')
@@ -76,7 +87,7 @@ export async function GET(
           }
           return getProviderById(tenant.target_storage_provider_id);
         })()
-      : resolveProviderForTenant(tenant.id, 'storage_s3').then((res) => res.provider);
+      : resolveProviderForTenant(tenant, 'storage_s3').then((res) => res.provider);
 
     const resolvedProvider = await provider;
     const adapter = await createStorageAdapter(resolvedProvider);
@@ -146,6 +157,23 @@ export async function GET(
     };
 
     const cspHeader = buildFrameAncestorsCsp(tenant.allowed_domains);
+
+    // Non-blocking atomic view increment for published tours.
+    // Note: Supabase Postgrest builders are lazy; attaching .then() actually dispatches the query.
+    if (!isPreviewTarget && property.status === 'ready') {
+      void admin
+        .rpc('increment_property_views', { p_property_id: property.id })
+        .then(
+          ({ error: viewErr }) => {
+            if (viewErr) {
+              console.warn('[TOUR_MANIFEST] increment_property_views skipped:', viewErr.message);
+            }
+          },
+          () => {
+            // Swallow transient network errors so manifest delivery is never blocked
+          }
+        );
+    }
 
     return NextResponse.json(manifest, {
       headers: {

@@ -88,25 +88,51 @@ function MetricMeshLayer({
   onPickPoint: (pt: [number, number, number]) => void;
 }) {
   const [scene, setScene] = useState<THREE.Group | null>(null);
+  const sharedInvisibleMaterial = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false,
+      }),
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      sharedInvisibleMaterial.dispose();
+    };
+  }, [sharedInvisibleMaterial]);
 
   useEffect(() => {
     const loader = new GLTFLoader();
     let cancelled = false;
+    let loadedGroup: THREE.Group | null = null;
     loader.load(
       url,
       (gltf) => {
-        if (cancelled) return;
+        if (cancelled) {
+          gltf.scene.traverse((child) => {
+            if ((child as THREE.Mesh).isMesh) {
+              (child as THREE.Mesh).geometry?.dispose();
+            }
+          });
+          return;
+        }
         gltf.scene.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
-            mesh.material = new THREE.MeshBasicMaterial({
-              color: 0xffffff,
-              transparent: true,
-              opacity: 0.0,
-              depthWrite: false,
-            });
+            const prevMat = mesh.material;
+            mesh.material = sharedInvisibleMaterial;
+            if (Array.isArray(prevMat)) {
+              prevMat.forEach((m) => m.dispose());
+            } else {
+              prevMat?.dispose();
+            }
           }
         });
+        loadedGroup = gltf.scene;
         setScene(gltf.scene);
       },
       undefined,
@@ -116,8 +142,15 @@ function MetricMeshLayer({
     );
     return () => {
       cancelled = true;
+      if (loadedGroup) {
+        loadedGroup.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            (child as THREE.Mesh).geometry?.dispose();
+          }
+        });
+      }
     };
-  }, [url]);
+  }, [url, sharedInvisibleMaterial]);
 
   if (!scene) return null;
 
@@ -379,6 +412,16 @@ function SignalHeatmap3D({
   telemetry: TelemetryData;
   mode: 'cellular' | 'wifi';
 }) {
+  const circleGeo = useMemo(() => new THREE.CircleGeometry(0.72, 24), []);
+  const sphereGeo = useMemo(() => new THREE.SphereGeometry(0.1, 12, 12), []);
+
+  useEffect(() => {
+    return () => {
+      circleGeo.dispose();
+      sphereGeo.dispose();
+    };
+  }, [circleGeo, sphereGeo]);
+
   return (
     <group>
       {telemetry.samples.map((s, idx) => {
@@ -386,8 +429,7 @@ function SignalHeatmap3D({
         const color = signalColor(val, mode);
         return (
           <group key={idx} position={[s.x, s.y, s.z]}>
-            <mesh rotation={[-Math.PI / 2, 0, 0]}>
-              <circleGeometry args={[0.72, 24]} />
+            <mesh geometry={circleGeo} rotation={[-Math.PI / 2, 0, 0]}>
               <meshBasicMaterial
                 color={color}
                 transparent
@@ -395,8 +437,7 @@ function SignalHeatmap3D({
                 depthWrite={false}
               />
             </mesh>
-            <mesh position={[0, 0.08, 0]}>
-              <sphereGeometry args={[0.1, 12, 12]} />
+            <mesh geometry={sphereGeo} position={[0, 0.08, 0]}>
               <meshBasicMaterial color={color} />
             </mesh>
           </group>
@@ -499,6 +540,11 @@ function CameraRig({
       maxPolarAngle={cameraMode === 'dollhouse' ? Math.PI / 2.1 : Math.PI * 0.85}
       minDistance={0.6}
       maxDistance={22}
+      onStart={() => {
+        // Yield control immediately when the user drags/zooms
+        goalPos.current = null;
+        goalTarget.current = null;
+      }}
     />
   );
 }
@@ -537,6 +583,8 @@ export function TourScene3D(props: TourScene3DProps) {
   return (
     <Canvas
       shadows
+      dpr={[1, 2]}
+      gl={{ powerPreference: 'high-performance', antialias: true }}
       camera={{ position: [-3.4, 1.55, 2.2], fov: 58, near: 0.1, far: 120 }}
       className="h-full w-full"
     >

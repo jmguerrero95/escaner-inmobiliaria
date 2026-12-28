@@ -6,7 +6,7 @@ import {
 } from '@inmo3d/shared';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { requireSuperAdmin } from '@/lib/supabase/auth';
-import { ApiError, handleApiError } from '@/lib/supabase/errors';
+import { ApiError, handleApiError, parseJsonBody } from '@/lib/supabase/errors';
 
 export async function GET(request: Request): Promise<NextResponse> {
   try {
@@ -43,7 +43,7 @@ export async function GET(request: Request): Promise<NextResponse> {
 export async function POST(request: Request): Promise<NextResponse> {
   try {
     await requireSuperAdmin(request);
-    const payload = createProviderSchema.parse(await request.json());
+    const payload = createProviderSchema.parse(await parseJsonBody(request));
     const admin = getSupabaseAdminClient();
 
     // Store encrypted secret exclusively in Supabase Vault

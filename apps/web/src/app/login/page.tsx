@@ -4,6 +4,7 @@ import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, Eye, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { sanitizeInternalNextPath } from '@/lib/auth/permissions';
 import { createSupabaseBrowserClient } from '@/lib/supabase/browser';
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -62,8 +63,9 @@ function LoginForm() {
         return;
       }
 
-      if (nextPath && (nextPath.startsWith('/admin') || nextPath.startsWith('/dashboard'))) {
-        router.push(nextPath);
+      const safeNext = sanitizeInternalNextPath(nextPath);
+      if (safeNext) {
+        router.push(safeNext);
       } else if (data.profile.role === 'super_admin') {
         router.push('/admin');
       } else {

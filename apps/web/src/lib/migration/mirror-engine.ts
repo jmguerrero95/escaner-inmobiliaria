@@ -14,6 +14,7 @@ import { normalizeEtag } from '@/lib/providers/storage-s3-adapter';
 import type { IStorageAdapter } from '@/lib/providers/types';
 import { getSupabaseAdminClient } from '@/lib/supabase/admin';
 import { ApiError } from '@/lib/supabase/errors';
+import { runWithConcurrency } from '@/lib/utils/concurrency';
 
 function isMultipartEtag(etag: string | null): boolean {
   return Boolean(etag && etag.includes('-'));
@@ -45,8 +46,6 @@ export async function syncTenantStorageObjects(
     bytes_transferred: 0,
     errors: [],
   };
-
-  let cursor = 0;
 
   const processOne = async (index: number): Promise<void> => {
     const obj = sourceObjects[index];
@@ -111,15 +110,10 @@ export async function syncTenantStorageObjects(
     }
   };
 
-  const workers = Array.from({ length: Math.min(maxConcurrency, sourceObjects.length) }, async () => {
-    while (cursor < sourceObjects.length) {
-      const next = cursor;
-      cursor += 1;
-      await processOne(next);
-    }
+  await runWithConcurrency(sourceObjects, maxConcurrency, async (_, idx) => {
+    await processOne(idx);
   });
 
-  await Promise.all(workers);
   return summary;
 }
 
@@ -160,7 +154,7 @@ async function runSyncPhase(
     throw new ApiError(409, 'MISSING_TARGET_PROVIDER', 'Tenant has no target_storage_provider_id');
   }
 
-  const { provider: sourceProvider } = await resolveProviderForTenant(tenant.id, 'storage_s3');
+  const { provider: sourceProvider } = await resolveProviderForTenant(tenant, 'storage_s3');
   const targetProvider = await getProviderById(tenant.target_storage_provider_id);
 
   await admin
@@ -168,11 +162,30 @@ async function runSyncPhase(
     .update({ migration_status: 'syncing' })
     .eq('id', tenant.id);
 
-  const sourceAdapter = await createStorageAdapter(sourceProvider);
-  const targetAdapter = await createStorageAdapter(targetProvider);
-  const summary = await syncTenantStorageObjects(sourceAdapter, targetAdapter, tenant.id, {
-    maxConcurrency,
-  });
+  let summary: MigrationSyncSummary;
+  try {
+    const sourceAdapter = await createStorageAdapter(sourceProvider);
+    const targetAdapter = await createStorageAdapter(targetProvider);
+    summary = await syncTenantStorageObjects(sourceAdapter, targetAdapter, tenant.id, {
+      maxConcurrency,
+    });
+  } catch (err) {
+    // Recover from `syncing` so the tenant is never permanently stuck
+    const reason = err instanceof Error ? err.message : 'Unexpected sync failure';
+    await admin
+      .from('tenants')
+      .update({
+        migration_status: 'dual_write',
+        migration_metadata_json: {
+          ...(tenant.migration_metadata_json ?? {}),
+          source_provider_id: sourceProvider.id,
+          last_sync_at: new Date().toISOString(),
+          last_sync_error: reason,
+        },
+      })
+      .eq('id', tenant.id);
+    throw err;
+  }
 
   const nextStatus = summary.failed === 0 ? 'shadow_ready' : 'dual_write';
   const nextMetadata = {
@@ -237,7 +250,7 @@ export async function executeMigrationAction(
         );
       }
 
-      const { provider: activeProvider } = await resolveProviderForTenant(tenant.id, 'storage_s3');
+      const { provider: activeProvider } = await resolveProviderForTenant(tenant, 'storage_s3');
       if (activeProvider.id === targetProvider.id) {
         throw new ApiError(
           409,

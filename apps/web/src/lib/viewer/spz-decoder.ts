@@ -86,8 +86,14 @@ export async function decodeSpzToSplatBuffer(
   const fractionalBits = bytes[13];
   // bytes[14] = flags, bytes[15] = reserved
 
-  if (numPoints === 0) {
-    throw new Error('Invalid SPZ/SPLAT binary format: zero points');
+  if (numPoints === 0 || numPoints > 5_000_000) {
+    throw new Error(`Invalid SPZ point count: ${numPoints} (allowed: 1..5000000)`);
+  }
+  if (shDegree > 3) {
+    throw new Error(`Unsupported SPZ shDegree: ${shDegree} (allowed: 0..3)`);
+  }
+  if (fractionalBits > 24) {
+    throw new Error(`Invalid SPZ fractionalBits: ${fractionalBits} (allowed: 0..24)`);
   }
 
   const positionsOffset = 16;
@@ -108,7 +114,7 @@ export async function decodeSpzToSplatBuffer(
     );
   }
 
-  const posScale = 1 / (1 << fractionalBits);
+  const posScale = 1 / Math.pow(2, fractionalBits);
   const out = new Uint8Array(numPoints * SPLAT_STRIDE_BYTES);
   const outView = new DataView(out.buffer, out.byteOffset, out.byteLength);
 

@@ -115,6 +115,8 @@ export function TenantsAndMigrationSection({
 
   async function loadMigrationStatus(tenantId: string) {
     setSelectedTenantId(tenantId);
+    setLiveMigrationInfo(null);
+    setTargetStorageId('');
     try {
       const res = await fetch(`/api/admin/tenants/${tenantId}/migrate`, { cache: 'no-store' });
       const json = await res.json();
