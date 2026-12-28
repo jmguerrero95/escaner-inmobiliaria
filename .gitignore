@@ -16,9 +16,15 @@ dist/
 
 # Python Worker
 apps/worker-python/.venv/
+apps/worker-python/bin/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# Android local config & build outputs
+apps/android-capture/local.properties
+apps/android-capture/.gradle/
+apps/android-capture/app/build/
 
 # Supabase local
 supabase/.temp/

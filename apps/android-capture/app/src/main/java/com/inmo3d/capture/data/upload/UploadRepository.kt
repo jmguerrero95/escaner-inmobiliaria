@@ -100,9 +100,8 @@ class UploadRepository(
             }
 
             // Upload to mirror bucket when tenant is in dual_write migration mode
-            val mirrorBundle = presignResp.mirror
-            if (isBatchDualWrite && mirrorBundle != null) {
-                for (target in mirrorBundle.files) {
+            if (isBatchDualWrite) {
+                for (target in requireNotNull(presignResp.mirror).files) {
                     val localAsset = assetByPath[target.relativeSubpath]
                         ?: throw IllegalStateException("Archivo local no encontrado: ${target.relativeSubpath}")
                     apiClient.uploadFileToPresignedUrl(

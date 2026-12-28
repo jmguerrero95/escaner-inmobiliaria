@@ -290,13 +290,19 @@ def run_render_3dgs_stage(ctx: PipelineContext, settings: WorkerSettings) -> Sta
         ply_out = ctx.output_dir / "brush_export.ply"
         cmd = [
             brush_bin,
-            str(ctx.input_dir),
             "--total-steps",
             str(settings.render_iterations),
+            "--export-every",
+            str(settings.render_iterations),
+            "--max-splats",
+            "1500000",
+            "--max-resolution",
+            "1920",
             "--export-path",
             str(ctx.output_dir),
             "--export-name",
             ply_out.name,
+            str(ctx.input_dir),
         ]
         # shell=False prevents command injection
         subprocess.run(cmd, check=True, shell=False, timeout=3600)
