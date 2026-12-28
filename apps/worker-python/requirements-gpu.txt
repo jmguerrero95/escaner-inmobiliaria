@@ -1,0 +1,7 @@
+# Optional heavy AI/GPU dependencies (install only on GPU/worker nodes with local weights)
+# For AMD RX 7600 (Windows/Linux without CUDA), use Brush CLI (Vulkan/WebGPU) instead of gsplat.
+onnxruntime>=1.19.0
+ultralytics>=8.3.0
+# CUDA-only (RunPod / Modal / Kaggle T4):
+# torch>=2.4.0
+# gsplat>=1.4.0

@@ -58,6 +58,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     const { active: storageAdapter } = await resolveTenantStorageAdapters(tenant);
     let verifiedBytes = 0;
     let verifiedCount = 0;
+    const verifiedRelativePaths: string[] = [];
 
     if (body.expected_files && body.expected_files.length > 0) {
       const checks = await runWithConcurrency(body.expected_files, 8, async (rel) => {
@@ -72,6 +73,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         } else {
           verifiedBytes += head.size;
           verifiedCount += 1;
+          verifiedRelativePaths.push(rel);
         }
       }
       if (missing.length > 0) {
@@ -93,6 +95,12 @@ export async function POST(request: Request): Promise<NextResponse> {
       }
       verifiedCount = listed.length;
       verifiedBytes = listed.reduce((sum, item) => sum + item.size, 0);
+      const prefixWithSlash = `${property.base_relative_path}/`;
+      for (const item of listed) {
+        if (item.key.startsWith(prefixWithSlash)) {
+          verifiedRelativePaths.push(item.key.slice(prefixWithSlash.length));
+        }
+      }
     }
 
     const totalSizeMb = Math.round((verifiedBytes / (1024 * 1024)) * 100) / 100;
@@ -139,6 +147,13 @@ export async function POST(request: Request): Promise<NextResponse> {
       storageAdapter.getPresignedUploadUrl(fallbackKey, 'image/jpeg', 3600),
     ]);
 
+    const inputEntries = await runWithConcurrency(verifiedRelativePaths, 8, async (rel) => {
+      const key = joinRelativeStorageKey(property.base_relative_path, rel);
+      const url = await storageAdapter.getPresignedDownloadUrl(key, 3600);
+      return [rel, url] as const;
+    });
+    const inputDownloadUrls = Object.fromEntries(inputEntries);
+
     const appBaseUrl = (
       process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin
     ).replace(/\/+$/, '');
@@ -157,6 +172,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         callback_url: callbackUrl,
         cleanup_raw_on_complete: body.cleanup_raw_on_complete,
         feature_flags: body.feature_flags as Record<string, boolean> | undefined,
+        input_download_urls: inputDownloadUrls,
         output_upload_urls: {
           splat_url: splatUrl,
           mesh_url: meshUrl,

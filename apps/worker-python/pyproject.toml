@@ -1,14 +1,24 @@
 [project]
 name = "inmo3d-worker-python"
-version = "0.1.0"
-description = "Skeleton 3D/AI processing worker pipeline for INMO3D SaaS Platform"
+version = "0.3.0"
+description = "Modular 3D/AI processing worker pipeline for INMO3D SaaS Platform"
 requires-python = ">=3.10"
 dependencies = [
   "fastapi>=0.115.0",
   "uvicorn[standard]>=0.32.0",
   "pydantic>=2.9.0",
   "pydantic-settings>=2.6.0",
+  "numpy>=1.26.0",
+  "opencv-python-headless>=4.10.0",
+  "trimesh>=4.4.0",
+  "Pillow>=10.4.0",
+  "jsonschema>=4.23.0",
+  "httpx>=0.27.0",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3.0"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+testpaths = ["tests"]

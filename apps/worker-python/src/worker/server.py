@@ -1,24 +1,30 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import hmac
 from typing import Any
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
-from pydantic import BaseModel
+from fastapi import Depends, FastAPI, Header, HTTPException, status
+from pydantic import BaseModel, Field
 
 from .callback import post_signed_callback
-from .config import WorkerSettings, load_feature_flags
+from .config import WorkerSettings, load_feature_flags, merge_feature_flags
+from .models import is_safe_http_url, is_safe_relative_path, sanitize_error_message
 from .pipeline import ReconstructionPipeline
+from .queue_manager import JobQueueManager
+from .stages.render_3dgs import detect_render_capabilities
 
-app = FastAPI(title="INMO3D Python GPU Worker", version="0.2.0")
+_startup_settings = WorkerSettings()
+job_queue = JobQueueManager(max_concurrent_jobs=_startup_settings.max_concurrent_jobs)
 
 
-def is_safe_relative_path(path: str) -> bool:
-    if not path or path != path.strip():
-        return False
-    if "://" in path or path.startswith("/") or path.startswith("\\") or ".." in path or "\\" in path:
-        return False
-    return True
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    job_queue.shutdown(wait=False)
+
+
+app = FastAPI(title="INMO3D Python 3D/AI Worker", version="0.3.0", lifespan=lifespan)
 
 
 class TestJobPayload(BaseModel):
@@ -28,13 +34,14 @@ class TestJobPayload(BaseModel):
 
 class RenderJobPayload(BaseModel):
     job_id: str | None = None
-    tenant_id: str
-    property_id: str
-    base_relative_path: str
+    tenant_id: str = Field(min_length=1, max_length=128)
+    property_id: str = Field(min_length=1, max_length=128)
+    base_relative_path: str = Field(min_length=1, max_length=512)
     callback_url: str | None = None
     cleanup_raw_on_complete: bool = True
     feature_flags: dict[str, bool] | None = None
-    output_upload_urls: dict[str, str] | None = None
+    input_download_urls: dict[str, str] = Field(default_factory=dict)
+    output_upload_urls: dict[str, str] = Field(default_factory=dict)
 
 
 def verify_token(authorization: str | None = Header(default=None)) -> None:
@@ -46,82 +53,133 @@ def verify_token(authorization: str | None = Header(default=None)) -> None:
         raise HTTPException(status_code=403, detail="Invalid worker token")
 
 
-@app.get("/health")
-def health() -> dict[str, Any]:
-    flags = load_feature_flags()
-    return {
-        "status": "ok",
-        "service": "inmo3d-worker-python",
-        "feature_flags": flags.model_dump(),
-    }
-
-
-@app.post("/jobs/test", dependencies=[Depends(verify_token)])
-def run_sandbox_test_job(payload: TestJobPayload) -> dict[str, Any]:
-    flags = load_feature_flags()
-    pipeline = ReconstructionPipeline(flags)
-    result = pipeline.run(
-        tenant_id="sandbox-tenant",
-        property_id="sandbox-property",
-        base_relative_path="tenants/sandbox-tenant/props/sandbox-property",
-    )
-    return {
-        "ok": True,
-        "sandbox_probe": payload.sandbox_probe,
-        "requested_at": payload.requested_at,
-        "feature_flags_used": result.feature_flags_used,
-        "executed_stages": result.executed_stages,
-        "output_relative_files": result.output_relative_files,
-    }
-
-
-@app.post("/jobs/render", dependencies=[Depends(verify_token)])
-def run_render_job(
+def _execute_render_and_callback(
     payload: RenderJobPayload,
-    background_tasks: BackgroundTasks,
+    settings: WorkerSettings,
 ) -> dict[str, Any]:
-    if not is_safe_relative_path(payload.base_relative_path):
-        raise HTTPException(status_code=400, detail="Unsafe base_relative_path rejected")
+    base_flags = load_feature_flags(settings)
+    merged_flags = merge_feature_flags(base_flags, payload.feature_flags)
+    pipeline = ReconstructionPipeline(feature_flags=merged_flags, settings=settings)
 
-    flags = load_feature_flags()
-    if payload.feature_flags:
-        merged = {**flags.model_dump(), **payload.feature_flags}
-        flags = flags.model_validate(merged)
-
-    pipeline = ReconstructionPipeline(flags)
     result = pipeline.run(
         tenant_id=payload.tenant_id,
         property_id=payload.property_id,
         base_relative_path=payload.base_relative_path,
+        job_id=payload.job_id,
+        input_download_urls=payload.input_download_urls,
+        output_upload_urls=payload.output_upload_urls,
     )
 
     if payload.callback_url and payload.job_id:
-        settings = WorkerSettings()
-        callback_body = {
+        callback_body: dict[str, Any] = {
             "job_id": payload.job_id,
             "property_id": result.property_id,
             "tenant_id": result.tenant_id,
             "status": result.status,
             "feature_flags_used": result.feature_flags_used,
             "duration_seconds": result.duration_seconds,
-            "artifacts": result.output_relative_files,
-            "cleanup_raw_frames": payload.cleanup_raw_on_complete,
+            "error_log": result.error_log,
+            "cleanup_raw_frames": bool(
+                payload.cleanup_raw_on_complete and result.status == "completed"
+            ),
         }
-        background_tasks.add_task(
-            post_signed_callback,
-            payload.callback_url,
-            callback_body,
-            settings.worker_webhook_secret,
-        )
+        if result.status == "completed":
+            callback_body["artifacts"] = result.output_relative_files
+            if result.floorplan_json is not None:
+                callback_body["floorplan_json"] = result.floorplan_json
+            if result.telemetry_json is not None:
+                callback_body["telemetry_json"] = result.telemetry_json
+            if result.hd_hotspots_json:
+                callback_body["hd_hotspots_json"] = result.hd_hotspots_json
+
+        try:
+            post_signed_callback(
+                payload.callback_url,
+                callback_body,
+                settings.worker_webhook_secret,
+            )
+        except Exception as exc:
+            # Never crash worker loop on transient callback network errors
+            print(f"[WORKER] callback delivery failed: {sanitize_error_message(str(exc))}")
 
     return {
         "status": result.status,
-        "job_id": payload.job_id,
+        "job_id": result.job_id,
         "property_id": result.property_id,
         "tenant_id": result.tenant_id,
+        "render_backend": result.render_backend,
         "feature_flags_used": result.feature_flags_used,
         "executed_stages": result.executed_stages,
         "duration_seconds": result.duration_seconds,
         "output_relative_files": result.output_relative_files,
+        "error_log": result.error_log,
+    }
+
+
+@app.get("/health")
+def health() -> dict[str, Any]:
+    settings = WorkerSettings()
+    flags = load_feature_flags(settings)
+    return {
+        "status": "ok",
+        "service": "inmo3d-worker-python",
+        "version": "0.3.0",
+        "render_backend": settings.render_backend,
+        "gpu_capabilities": detect_render_capabilities(settings),
+        "feature_flags": flags.model_dump(),
+        "queue": job_queue.stats(),
+    }
+
+
+@app.post("/jobs/test", dependencies=[Depends(verify_token)])
+def run_sandbox_test_job(payload: TestJobPayload) -> dict[str, Any]:
+    settings = WorkerSettings()
+    flags = load_feature_flags(settings)
+    pipeline = ReconstructionPipeline(feature_flags=flags, settings=settings)
+    result = pipeline.run_synthetic_probe()
+    return {
+        "ok": result.status == "completed",
+        "sandbox_probe": payload.sandbox_probe,
+        "requested_at": payload.requested_at,
+        "render_backend": settings.render_backend,
+        "feature_flags_used": result.feature_flags_used,
+        "executed_stages": result.executed_stages,
+        "output_relative_files": result.output_relative_files,
+    }
+
+
+@app.post(
+    "/jobs/render",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(verify_token)],
+)
+def enqueue_render_job(payload: RenderJobPayload) -> dict[str, Any]:
+    if not is_safe_relative_path(payload.base_relative_path):
+        raise HTTPException(status_code=400, detail="Unsafe base_relative_path rejected")
+
+    if payload.callback_url and not is_safe_http_url(payload.callback_url):
+        raise HTTPException(status_code=400, detail="Unsafe callback_url rejected")
+
+    for rel, url in payload.input_download_urls.items():
+        if not is_safe_relative_path(rel) or not is_safe_http_url(url):
+            raise HTTPException(status_code=400, detail=f"Unsafe input entry rejected: {rel}")
+
+    for key, url in payload.output_upload_urls.items():
+        if not is_safe_http_url(url):
+            raise HTTPException(status_code=400, detail=f"Unsafe output URL rejected: {key}")
+
+    settings = WorkerSettings()
+    _, queue_position = job_queue.submit(
+        lambda: _execute_render_and_callback(payload, settings)
+    )
+
+    return {
+        "status": "queued",
+        "job_id": payload.job_id,
+        "property_id": payload.property_id,
+        "tenant_id": payload.tenant_id,
+        "render_backend": settings.render_backend,
+        "queue_position": queue_position,
+        "queue": job_queue.stats(),
         "callback_scheduled": bool(payload.callback_url and payload.job_id),
     }

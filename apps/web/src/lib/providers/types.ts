@@ -45,6 +45,7 @@ export interface RenderJobDispatchPayload {
   callback_url: string;
   cleanup_raw_on_complete: boolean;
   feature_flags?: Record<string, boolean>;
+  input_download_urls?: Record<string, string>;
   output_upload_urls: {
     splat_url: string;
     mesh_url: string;
