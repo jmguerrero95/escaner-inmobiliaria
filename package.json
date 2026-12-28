@@ -1,0 +1,18 @@
+{
+  "name": "inmo3d-platform",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/shared",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm --workspace=@inmo3d/web run dev",
+    "build": "npm --workspace=@inmo3d/web run build",
+    "typecheck": "npm --workspace=@inmo3d/shared run typecheck && npm --workspace=@inmo3d/web run typecheck",
+    "test": "npm --workspace=@inmo3d/web run test",
+    "supabase:start": "npx supabase start",
+    "supabase:reset": "npx supabase db reset",
+    "supabase:stop": "npx supabase stop"
+  }
+}

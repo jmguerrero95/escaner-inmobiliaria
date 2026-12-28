@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://inmo3d.local/schemas/capture-contract.schema.json",
+  "title": "INMO3D Android ARCore Capture Contract",
+  "description": "Strict JSON Schema contract for poses.json (6DoF poses, camera intrinsics, ARCore capture level 1 or 2) and sensors.json (magnetometer/north alignment, 4G/5G and optional Wi-Fi XYZ samples, and ultrasound self-test flag).",
+  "oneOf": [
+    { "$ref": "#/$defs/posesDocument" },
+    { "$ref": "#/$defs/sensorsDocument" }
+  ],
+  "$defs": {
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?!/)(?!\\\\)(?![a-zA-Z][a-zA-Z0-9+.-]*://)(?!.*\\.\\.)[^\\\\\\u0000-\\u001F]+$"
+    },
+    "vector3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" }
+      }
+    },
+    "quaternion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z", "w"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "w": { "type": "number" }
+      }
+    },
+    "cameraIntrinsics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width",
+        "height",
+        "fx",
+        "fy",
+        "cx",
+        "cy",
+        "distortion_model",
+        "distortion_coeffs"
+      ],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "fx": { "type": "number", "exclusiveMinimum": 0 },
+        "fy": { "type": "number", "exclusiveMinimum": 0 },
+        "cx": { "type": "number", "minimum": 0 },
+        "cy": { "type": "number", "minimum": 0 },
+        "distortion_model": {
+          "type": "string",
+          "enum": ["none", "radial_tangential", "kannala_brandt"]
+        },
+        "distortion_coeffs": {
+          "type": "array",
+          "maxItems": 8,
+          "items": { "type": "number" }
+        }
+      }
+    },
+    "poseFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame_index",
+        "timestamp_ns",
+        "image_file",
+        "tracking_state",
+        "pose_6dof"
+      ],
+      "properties": {
+        "frame_index": { "type": "integer", "minimum": 0 },
+        "timestamp_ns": { "type": "integer", "minimum": 0 },
+        "image_file": { "$ref": "#/$defs/relativePath" },
+        "depth_file": {
+          "oneOf": [{ "$ref": "#/$defs/relativePath" }, { "type": "null" }]
+        },
+        "tracking_state": {
+          "type": "string",
+          "enum": ["TRACKING", "PAUSED", "STOPPED"]
+        },
+        "exposure_time_ns": { "type": "integer", "minimum": 1 },
+        "pose_6dof": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["position", "orientation_quaternion"],
+          "properties": {
+            "position": { "$ref": "#/$defs/vector3" },
+            "orientation_quaternion": { "$ref": "#/$defs/quaternion" },
+            "transform_matrix_4x4": {
+              "type": "array",
+              "minItems": 16,
+              "maxItems": 16,
+              "items": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "posesDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "document_type",
+        "session_id",
+        "property_id",
+        "device_model",
+        "arcore_capture_level",
+        "coordinate_system",
+        "camera_intrinsics",
+        "frames"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.0.0" },
+        "document_type": { "const": "poses" },
+        "session_id": { "type": "string", "format": "uuid" },
+        "property_id": { "type": "string", "format": "uuid" },
+        "device_model": { "type": "string", "minLength": 1 },
+        "arcore_capture_level": {
+          "type": "integer",
+          "enum": [1, 2],
+          "description": "1 = RGB + ARCore pose only; 2 = RGB + ARCore pose + hardware/Depth API depth maps"
+        },
+        "coordinate_system": { "const": "right_handed_y_up_meters" },
+        "camera_intrinsics": { "$ref": "#/$defs/cameraIntrinsics" },
+        "frames": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/poseFrame" }
+        }
+      }
+    },
+    "cellularReading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["network_type", "rsrp_dbm"],
+      "properties": {
+        "network_type": {
+          "type": "string",
+          "enum": ["4G_LTE", "5G_NSA", "5G_SA", "3G", "UNKNOWN"]
+        },
+        "carrier": { "type": "string" },
+        "rsrp_dbm": { "type": "number", "minimum": -160, "maximum": -20 },
+        "rsrq_db": { "type": "number", "minimum": -40, "maximum": 5 },
+        "sinr_db": { "type": "number", "minimum": -30, "maximum": 60 },
+        "cell_id": { "type": "string" }
+      }
+    },
+    "wifiReading": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rssi_dbm"],
+      "properties": {
+        "ssid_hash": { "type": "string" },
+        "bssid_hash": { "type": "string" },
+        "rssi_dbm": { "type": "number", "minimum": -120, "maximum": 0 },
+        "frequency_mhz": { "type": "integer", "minimum": 2400, "maximum": 7200 },
+        "link_speed_mbps": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "sensorSample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timestamp_ns", "position", "magnetometer"],
+      "properties": {
+        "timestamp_ns": { "type": "integer", "minimum": 0 },
+        "position": { "$ref": "#/$defs/vector3" },
+        "magnetometer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x_ut", "y_ut", "z_ut", "heading_deg", "accuracy"],
+          "properties": {
+            "x_ut": { "type": "number" },
+            "y_ut": { "type": "number" },
+            "z_ut": { "type": "number" },
+            "heading_deg": { "type": "number", "minimum": 0, "maximum": 360 },
+            "accuracy": {
+              "type": "string",
+              "enum": ["high", "medium", "low", "unreliable"]
+            }
+          }
+        },
+        "cellular": {
+          "oneOf": [{ "$ref": "#/$defs/cellularReading" }, { "type": "null" }]
+        },
+        "wifi": {
+          "oneOf": [{ "$ref": "#/$defs/wifiReading" }, { "type": "null" }]
+        }
+      }
+    },
+    "sensorsDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "document_type",
+        "session_id",
+        "ultrasound_self_test",
+        "compass_north_alignment",
+        "samples"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.0.0" },
+        "document_type": { "const": "sensors" },
+        "session_id": { "type": "string", "format": "uuid" },
+        "ultrasound_self_test": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["supported", "passed", "enabled_for_capture", "diagnostic_code"],
+          "properties": {
+            "supported": { "type": "boolean" },
+            "passed": { "type": "boolean" },
+            "enabled_for_capture": { "type": "boolean" },
+            "snr_db": { "type": ["number", "null"] },
+            "diagnostic_code": { "type": "string", "minLength": 1 }
+          }
+        },
+        "compass_north_alignment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "true_north_offset_deg",
+            "magnetic_declination_deg",
+            "accuracy_deg",
+            "calibrated"
+          ],
+          "properties": {
+            "true_north_offset_deg": { "type": "number", "minimum": -180, "maximum": 180 },
+            "magnetic_declination_deg": { "type": "number", "minimum": -180, "maximum": 180 },
+            "accuracy_deg": { "type": "number", "minimum": 0 },
+            "calibrated": { "type": "boolean" }
+          }
+        },
+        "samples": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/sensorSample" }
+        }
+      }
+    }
+  }
+}

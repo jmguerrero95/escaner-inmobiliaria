@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0.0",
+  "document_type": "poses",
+  "session_id": "33333333-3333-4333-8333-333333333301",
+  "property_id": "44444444-4444-4444-8444-444444444401",
+  "device_model": "Google Pixel 9 Pro",
+  "arcore_capture_level": 2,
+  "coordinate_system": "right_handed_y_up_meters",
+  "camera_intrinsics": {
+    "width": 1920,
+    "height": 1080,
+    "fx": 1465.2,
+    "fy": 1464.8,
+    "cx": 960.0,
+    "cy": 540.0,
+    "distortion_model": "radial_tangential",
+    "distortion_coeffs": [0.012, -0.025, 0.0, 0.0, 0.004]
+  },
+  "frames": [
+    {
+      "frame_index": 0,
+      "timestamp_ns": 1700000000100000,
+      "image_file": "frames/frame_000000.jpg",
+      "depth_file": "depth/depth_000000.png",
+      "tracking_state": "TRACKING",
+      "exposure_time_ns": 8333333,
+      "pose_6dof": {
+        "position": { "x": 0.0, "y": 1.45, "z": 0.0 },
+        "orientation_quaternion": { "x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0 }
+      }
+    }
+  ]
+}

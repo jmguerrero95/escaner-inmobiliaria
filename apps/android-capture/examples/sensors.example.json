@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0.0",
+  "document_type": "sensors",
+  "session_id": "33333333-3333-4333-8333-333333333301",
+  "ultrasound_self_test": {
+    "supported": true,
+    "passed": false,
+    "enabled_for_capture": false,
+    "snr_db": 4.2,
+    "diagnostic_code": "LOW_ECHO_SNR"
+  },
+  "compass_north_alignment": {
+    "true_north_offset_deg": 18.5,
+    "magnetic_declination_deg": 1.2,
+    "accuracy_deg": 3.5,
+    "calibrated": true
+  },
+  "samples": [
+    {
+      "timestamp_ns": 1700000000100000,
+      "position": { "x": 0.0, "y": 1.45, "z": 0.0 },
+      "magnetometer": {
+        "x_ut": 21.4,
+        "y_ut": -14.8,
+        "z_ut": -38.1,
+        "heading_deg": 325.3,
+        "accuracy": "high"
+      },
+      "cellular": {
+        "network_type": "5G_NSA",
+        "carrier": "DemoTel",
+        "rsrp_dbm": -84,
+        "rsrq_db": -9,
+        "sinr_db": 18.5,
+        "cell_id": "CELL-1042"
+      },
+      "wifi": {
+        "ssid_hash": "sha256:abc123",
+        "bssid_hash": "sha256:def456",
+        "rssi_dbm": -52,
+        "frequency_mhz": 5180,
+        "link_speed_mbps": 866
+      }
+    }
+  ]
+}
