@@ -128,7 +128,7 @@
         "arcore_capture_level": {
           "type": "integer",
           "enum": [1, 2],
-          "description": "1 = RGB + ARCore pose only; 2 = RGB + ARCore pose + hardware/Depth API depth maps"
+          "description": "1 = ARCore + Depth API (RGB 1080p + 6DoF + depth maps); 2 = Basic ARCore (RGB 1080p + 6DoF; Worker Python completes Depth Anything V2)"
         },
         "coordinate_system": { "const": "right_handed_y_up_meters" },
         "camera_intrinsics": { "$ref": "#/$defs/cameraIntrinsics" },

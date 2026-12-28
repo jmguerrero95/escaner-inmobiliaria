@@ -1,0 +1,9 @@
+# Copy to local.properties (ignored by git) and fill in your local values.
+sdk.dir=C\:\\Users\\YOUR_USER\\AppData\\Local\\Android\\Sdk
+
+# SaaS backend URL (use http://10.0.2.2:3000 from Android Emulator, HTTPS in production)
+INMO3D_BASE_API_URL=http://10.0.2.2:3000
+
+# Supabase project credentials (anon key only - never embed service_role key in APK)
+INMO3D_SUPABASE_URL=http://10.0.2.2:54321
+INMO3D_SUPABASE_ANON_KEY=replace-with-your-supabase-anon-key
