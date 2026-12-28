@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import struct
 import subprocess
@@ -66,11 +67,70 @@ def pack_splat_buffer(
     return bytes(chunks)
 
 
+def _write_initial_point_cloud_ply(ctx: PipelineContext, out_dir: Path, count: int = 1024) -> Path:
+    """Writes an ASCII PLY seed cloud so Brush v0.3.0 has non-empty bounds to initialize Gaussians."""
+    ply_path = out_dir / "init_points.ply"
+    if ctx.point_cloud_xyz is not None and ctx.point_cloud_xyz.shape[0] >= 16:
+        pts = np.asarray(ctx.point_cloud_xyz, dtype=np.float32)
+    else:
+        cam_positions = np.array(
+            [
+                [
+                    float(f["pose_6dof"]["position"]["x"]),
+                    float(f["pose_6dof"]["position"]["y"]),
+                    float(f["pose_6dof"]["position"]["z"]),
+                ]
+                for f in ctx.sharp_frames
+            ],
+            dtype=np.float32,
+        )
+        if cam_positions.shape[0] == 0:
+            mins = np.array([-2.0, 0.0, -2.0], dtype=np.float32)
+            maxs = np.array([2.0, 2.5, 2.0], dtype=np.float32)
+        else:
+            mins = cam_positions.min(axis=0) - np.array([1.5, 1.2, 1.5], dtype=np.float32)
+            maxs = cam_positions.max(axis=0) + np.array([1.5, 1.2, 1.5], dtype=np.float32)
+        rng = np.random.default_rng(42)
+        pts = rng.uniform(mins, maxs, size=(count, 3)).astype(np.float32)
+
+    # Ensure strictly non-degenerate bounding box
+    span = pts.max(axis=0) - pts.min(axis=0)
+    if float(np.min(span)) < 0.1:
+        rng = np.random.default_rng(42)
+        pts = pts + rng.uniform(-0.5, 0.5, size=pts.shape).astype(np.float32)
+
+    rng_col = np.random.default_rng(7)
+    colors = rng_col.integers(90, 220, size=(pts.shape[0], 3), dtype=np.uint8)
+
+    lines = [
+        "ply",
+        "format ascii 1.0",
+        f"element vertex {pts.shape[0]}",
+        "property float x",
+        "property float y",
+        "property float z",
+        "property uchar red",
+        "property uchar green",
+        "property uchar blue",
+        "end_header",
+    ]
+    for p, c in zip(pts, colors):
+        lines.append(f"{p[0]:.4f} {p[1]:.4f} {p[2]:.4f} {int(c[0])} {int(c[1])} {int(c[2])}")
+    ply_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return ply_path
+
+
 def export_transforms_json(ctx: PipelineContext, out_dir: Path) -> Path:
-    """Writes NeRF/Brush-compatible `transforms.json` from ARCore 6DoF poses."""
+    """Writes NeRF/Brush-compatible `transforms.json` + initial `init_points.ply` from ARCore 6DoF poses."""
     out_dir.mkdir(parents=True, exist_ok=True)
     poses_doc = ctx.poses_doc or {}
     intr = poses_doc.get("camera_intrinsics", {})
+    width = int(intr.get("width", 1920))
+    height = int(intr.get("height", 1080))
+    fx = float(intr.get("fx", 1400.0))
+    fy = float(intr.get("fy", 1400.0))
+
+    init_ply = _write_initial_point_cloud_ply(ctx, out_dir)
 
     frames_out = []
     for frame in ctx.sharp_frames:
@@ -108,12 +168,14 @@ def export_transforms_json(ctx: PipelineContext, out_dir: Path) -> Path:
         )
 
     transforms = {
-        "w": int(intr.get("width", 1920)),
-        "h": int(intr.get("height", 1080)),
-        "fl_x": float(intr.get("fx", 1400.0)),
-        "fl_y": float(intr.get("fy", 1400.0)),
-        "cx": float(intr.get("cx", 960.0)),
-        "cy": float(intr.get("cy", 540.0)),
+        "w": width,
+        "h": height,
+        "fl_x": fx,
+        "fl_y": fy,
+        "cx": float(intr.get("cx", width / 2.0)),
+        "cy": float(intr.get("cy", height / 2.0)),
+        "camera_angle_x": 2.0 * math.atan(width / (2.0 * max(fx, 1.0))),
+        "ply_file_path": init_ply.name,
         "frames": frames_out,
     }
     target = out_dir / "transforms.json"
@@ -124,7 +186,11 @@ def export_transforms_json(ctx: PipelineContext, out_dir: Path) -> Path:
 def convert_ply_to_splat(ply_path: Path, splat_path: Path) -> int:
     """Converts a binary little-endian 3DGS PLY to 32-byte/point `.splat`."""
     raw = ply_path.read_bytes()
-    header_end = raw.find(b"end_header\n")
+    header_marker = b"end_header\r\n"
+    header_end = raw.find(header_marker)
+    if header_end == -1:
+        header_marker = b"end_header\n"
+        header_end = raw.find(header_marker)
     if header_end == -1:
         raise ValueError("Invalid PLY: missing end_header")
     header = raw[:header_end].decode("ascii", errors="replace")
@@ -150,7 +216,7 @@ def convert_ply_to_splat(ply_path: Path, splat_path: Path) -> int:
     if vertex_count == 0 or missing:
         raise ValueError(f"PLY invalid (vertices={vertex_count}, missing={missing})")
 
-    body = raw[header_end + len(b"end_header\n") :]
+    body = raw[header_end + len(header_marker) :]
     expected_floats = vertex_count * len(props)
     if len(body) < expected_floats * 4:
         raise ValueError("Truncated PLY binary vertex payload")

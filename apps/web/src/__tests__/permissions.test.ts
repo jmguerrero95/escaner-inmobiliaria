@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  updatePropertyDashboardSchema,
+  updateTenantBrandingSchema,
+} from '@inmo3d/shared';
+import {
   canAccessAdminRoute,
   canAccessDashboardRoute,
   canArchiveProperty,
@@ -49,5 +53,12 @@ describe('role and route permissions', () => {
     expect(canPromoteOrAssignProvider({ is_verified: false })).toBe(false);
     expect(canPromoteOrAssignProvider({ is_verified: true })).toBe(true);
     expect(canPromoteOrAssignProvider(null)).toBe(false);
+  });
+
+  it('rejects empty PATCH payloads on dashboard schemas', () => {
+    expect(updatePropertyDashboardSchema.safeParse({}).success).toBe(false);
+    expect(updatePropertyDashboardSchema.safeParse({ status: 'archived' }).success).toBe(true);
+    expect(updateTenantBrandingSchema.safeParse({}).success).toBe(false);
+    expect(updateTenantBrandingSchema.safeParse({ name: 'Inmo Demo' }).success).toBe(true);
   });
 });
