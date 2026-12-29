@@ -1,6 +1,8 @@
 <resources>
     <style name="Theme.Inmo3DCapture" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#020617</item>
-        <item name="android:navigationBarColor">#020617</item>
+        <item name="android:windowBackground">#090A0D</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
     </style>
 </resources>

@@ -9,10 +9,12 @@ import com.inmo3d.capture.domain.capture.KeyframeMotionFilter
 import com.inmo3d.capture.domain.capture.Pose6Dof
 import com.inmo3d.capture.domain.capture.PoseFrame
 import com.inmo3d.capture.domain.capture.PosesDocument
+import com.inmo3d.capture.domain.capture.RoomAnchor
 import com.inmo3d.capture.domain.capture.RoomCoverageTracker
 import com.inmo3d.capture.domain.capture.SensorSample
 import com.inmo3d.capture.domain.capture.SensorsDocument
 import com.inmo3d.capture.domain.capture.UltrasoundSelfTest
+import com.inmo3d.capture.domain.capture.Vector3
 import com.inmo3d.capture.domain.sensors.SpatialSensorCollector
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,12 +26,17 @@ data class CaptureUiState(
     val isRecording: Boolean = false,
     val sharpFramesCount: Int = 0,
     val hdPhotosCount: Int = 0,
-    val currentRoomLabel: String = "Habitación 1",
+    val trackingState: String = "PAUSED",
+    val featurePointCount: Int = 0,
+    val currentRoomLabel: String = "Sala",
+    val rooms: List<RoomAnchor> = emptyList(),
     val roomCount: Int = 1,
     val movingTooFast: Boolean = false,
     val linearSpeedMps: Double = 0.0,
     val coveredCells: Set<GridCell> = emptySet(),
-    val statusMessage: String = "Listo para grabar en un toque"
+    val cameraError: String? = null,
+    val hdFlashNonce: Long = 0L,
+    val statusMessage: String = "Apunta hacia el espacio para localizar el entorno"
 )
 
 class CaptureViewModel(
@@ -48,8 +55,17 @@ class CaptureViewModel(
     private var lastIntrinsics: CameraIntrinsics? = null
     private var lastPose: Pose6Dof? = null
 
-    private val _state = MutableStateFlow(CaptureUiState())
+    private val _state = MutableStateFlow(
+        CaptureUiState(
+            currentRoomLabel = roomTracker.currentRoom().label,
+            rooms = roomTracker.allRooms()
+        )
+    )
     val state: StateFlow<CaptureUiState> = _state.asStateFlow()
+
+    fun setCameraError(message: String?) {
+        _state.value = _state.value.copy(cameraError = message)
+    }
 
     fun toggleRecording() {
         val next = !_state.value.isRecording
@@ -58,7 +74,11 @@ class CaptureViewModel(
         }
         _state.value = _state.value.copy(
             isRecording = next,
-            statusMessage = if (next) "Escaneando lentamente..." else "Grabación pausada"
+            statusMessage = if (next) {
+                "Capturando ${roomTracker.currentRoom().label} · muévete con calma"
+            } else {
+                "Escaneo en pausa"
+            }
         )
     }
 
@@ -66,13 +86,31 @@ class CaptureViewModel(
         pose: Pose6Dof,
         timestampNs: Long,
         trackingState: String,
+        featurePointCount: Int,
         intrinsics: CameraIntrinsics,
         saveFrameFn: (frameIndex: Int, includeDepth: Boolean) -> Pair<String?, String?>
     ) {
         lastPose = pose
         lastIntrinsics = intrinsics
 
-        if (!_state.value.isRecording || trackingState != "TRACKING") return
+        if (!_state.value.isRecording || trackingState != "TRACKING") {
+            // Still update live tracking health for the HUD so users know when ARCore is ready
+            val status = when {
+                trackingState != "TRACKING" -> "Mueve el teléfono suavemente para detectar superficies"
+                _state.value.isRecording -> "Escaneando ${roomTracker.currentRoom().label}"
+                else -> "Rastreo listo · Pulsa el botón para grabar"
+            }
+            if (_state.value.trackingState != trackingState ||
+                kotlin.math.abs(_state.value.featurePointCount - featurePointCount) >= 5
+            ) {
+                _state.value = _state.value.copy(
+                    trackingState = trackingState,
+                    featurePointCount = featurePointCount,
+                    statusMessage = status
+                )
+            }
+            return
+        }
 
         val decision = motionFilter.evaluate(pose, timestampNs)
         roomTracker.recordPosition(pose.position)
@@ -82,61 +120,86 @@ class CaptureViewModel(
             val wantDepth = capability == CaptureCapability.LEVEL_1_DEPTH
             val (imgRel, depthRel) = saveFrameFn(idx, wantDepth)
             if (imgRel != null) {
-                capturedFrames.add(
-                    PoseFrame(
-                        frameIndex = idx,
-                        timestampNs = timestampNs.coerceAtLeast(0L),
-                        imageFile = imgRel,
-                        depthFile = depthRel,
-                        trackingState = trackingState,
-                        pose6Dof = pose
+                synchronized(capturedFrames) {
+                    capturedFrames.add(
+                        PoseFrame(
+                            frameIndex = idx,
+                            timestampNs = timestampNs.coerceAtLeast(0L),
+                            imageFile = imgRel,
+                            depthFile = depthRel,
+                            trackingState = trackingState,
+                            pose6Dof = pose
+                        )
                     )
-                )
-                sensorSamples.add(sensorCollector.captureSample(pose.position, timestampNs))
+                    sensorSamples.add(sensorCollector.captureSample(pose.position, timestampNs))
+                }
             }
         }
 
         _state.value = _state.value.copy(
-            sharpFramesCount = capturedFrames.size,
+            trackingState = trackingState,
+            featurePointCount = featurePointCount,
+            sharpFramesCount = synchronized(capturedFrames) { capturedFrames.size },
             movingTooFast = decision.isMovingTooFast,
             linearSpeedMps = decision.linearSpeedMps,
             coveredCells = roomTracker.coveredCellsSnapshot(),
             statusMessage = if (decision.isMovingTooFast) {
-                "¡Demasiado rápido! Reduce la velocidad"
+                "Reduce la velocidad para evitar desenfoque"
             } else {
                 "Escaneando ${roomTracker.currentRoom().label}"
             }
         )
     }
 
-    fun markNewRoom() {
-        val anchor = roomTracker.markNewRoom(lastPose, System.nanoTime())
+    fun markNewRoom(customLabel: String? = null) {
+        val anchor = roomTracker.markNewRoom(lastPose, System.nanoTime(), customLabel)
         lastPose?.let { motionFilter.forceAnchor(it, System.nanoTime()) }
         _state.value = _state.value.copy(
             currentRoomLabel = anchor.label,
+            rooms = roomTracker.allRooms(),
             roomCount = roomTracker.roomCount(),
-            statusMessage = "Ancla de puerta creada: ${anchor.label}"
+            statusMessage = "Ancla creada en acceso a ${anchor.label}"
         )
     }
 
-    fun onHdPhotoCaptured() {
+    fun renameCurrentRoom(label: String) {
+        roomTracker.renameCurrentRoom(label)
+        val current = roomTracker.currentRoom()
+        _state.value = _state.value.copy(
+            currentRoomLabel = current.label,
+            rooms = roomTracker.allRooms(),
+            statusMessage = "Zona actual: ${current.label}"
+        )
+    }
+
+    fun onHdPhotoCaptured(saved: Boolean) {
+        if (!saved) {
+            _state.value = _state.value.copy(statusMessage = "No se pudo capturar la foto HD")
+            return
+        }
         val nextCount = _state.value.hdPhotosCount + 1
         _state.value = _state.value.copy(
             hdPhotosCount = nextCount,
-            statusMessage = "Foto HD #$nextCount anclada a pose 6DoF"
+            hdFlashNonce = System.nanoTime(),
+            statusMessage = "Foto HD #$nextCount guardada y anclada en 3D"
         )
     }
 
     fun finalizePackage(packageDir: File): Boolean {
-        if (capturedFrames.isEmpty()) return false
+        val framesSnapshot = synchronized(capturedFrames) { capturedFrames.toList() }
+        if (framesSnapshot.isEmpty()) return false
         val intrinsics = lastIntrinsics ?: return false
-        if (sensorSamples.isEmpty()) {
-            sensorSamples.add(
-                sensorCollector.captureSample(
-                    lastPose?.position ?: com.inmo3d.capture.domain.capture.Vector3(0.0, 1.5, 0.0),
-                    System.nanoTime()
+        val samplesSnapshot = synchronized(sensorSamples) {
+            if (sensorSamples.isEmpty()) {
+                listOf(
+                    sensorCollector.captureSample(
+                        lastPose?.position ?: Vector3(0.0, 1.5, 0.0),
+                        System.nanoTime()
+                    )
                 )
-            )
+            } else {
+                sensorSamples.toList()
+            }
         }
 
         val posesDoc = PosesDocument(
@@ -145,13 +208,13 @@ class CaptureViewModel(
             deviceModel = deviceModel,
             arcoreCaptureLevel = capability.arcoreCaptureLevel ?: 2,
             cameraIntrinsics = intrinsics,
-            frames = capturedFrames.toList()
+            frames = framesSnapshot
         )
         val sensorsDoc = SensorsDocument(
             sessionId = sessionId,
             ultrasoundSelfTest = ultrasoundResult,
             compassNorthAlignment = sensorCollector.buildCompassAlignment(),
-            samples = sensorSamples.toList()
+            samples = samplesSnapshot
         )
 
         CapturePackageBuilder.writeContractFiles(packageDir, posesDoc, sensorsDoc)

@@ -1,14 +1,12 @@
 package com.inmo3d.capture.ui
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -31,19 +29,10 @@ import com.inmo3d.capture.ui.home.HomeScreen
 import com.inmo3d.capture.ui.home.HomeViewModel
 import com.inmo3d.capture.ui.login.LoginScreen
 import com.inmo3d.capture.ui.login.LoginViewModel
+import com.inmo3d.capture.ui.theme.Inmo3dTheme
 import com.inmo3d.capture.ui.uploads.UploadQueueScreen
 import com.inmo3d.capture.ui.uploads.UploadViewModel
-import java.io.File
 import java.util.UUID
-
-private val Inmo3dDarkColors = darkColorScheme(
-    primary = Color(0xFF0EA5E9),
-    background = Color(0xFF020617),
-    surface = Color(0xFF0F172A),
-    onPrimary = Color(0xFF020617),
-    onBackground = Color(0xFFF8FAFC),
-    onSurface = Color(0xFFF8FAFC)
-)
 
 @Composable
 fun Inmo3dApp() {
@@ -67,6 +56,7 @@ fun Inmo3dApp() {
     val queueStore = remember { UploadQueueStore(context) }
     val ultrasoundRunner = remember { UltrasoundSelfTestRunner(context, tokenStore) }
     val capability = remember { DeviceCapabilityDetector.detect(context) }
+    val queueEntries by queueStore.items.collectAsState()
 
     var activeSession by remember { mutableStateOf<AuthMeResponse?>(null) }
     var pendingTitle by remember { mutableStateOf("Propiedad 3D") }
@@ -74,7 +64,7 @@ fun Inmo3dApp() {
 
     val startDestination = if (tokenStore.getAccessToken() != null) "home" else "login"
 
-    MaterialTheme(colorScheme = Inmo3dDarkColors) {
+    Inmo3dTheme {
         NavHost(navController = navController, startDestination = startDestination) {
             composable("login") {
                 val vm = remember { LoginViewModel(authClient, apiClient) }
@@ -93,8 +83,10 @@ fun Inmo3dApp() {
                 val vm = remember {
                     HomeViewModel(apiClient, ultrasoundRunner, capability, activeSession)
                 }
+                val pendingCount = queueEntries.count { it.status != "completed" }
                 HomeScreen(
                     viewModel = vm,
+                    pendingUploadsCount = pendingCount,
                     onStartCapture = { title, slug ->
                         pendingTitle = title
                         pendingSlug = slug
@@ -124,9 +116,10 @@ fun Inmo3dApp() {
                     snrDb = null,
                     diagnosticCode = "NOT_TESTED"
                 )
+                val latestCapability = remember { DeviceCapabilityDetector.detect(context) }
                 val vm = remember {
                     CaptureViewModel(
-                        capability = capability,
+                        capability = latestCapability,
                         deviceModel = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
                         ultrasoundResult = usResult,
                         sensorCollector = sensorCollector
@@ -134,10 +127,8 @@ fun Inmo3dApp() {
                 }
                 CaptureScreen(
                     propertyTitle = pendingTitle,
+                    capability = latestCapability,
                     viewModel = vm,
-                    onTakeHdPhoto = { pkgDir ->
-                        File(pkgDir, "hd_photos").mkdirs()
-                    },
                     onFinishAndQueueUpload = { pkgDir ->
                         val entry = UploadQueueEntry(
                             id = UUID.randomUUID().toString(),

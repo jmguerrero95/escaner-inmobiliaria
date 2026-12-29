@@ -20,24 +20,24 @@ export function FloorplanMinimap({
   const viewBox = `${-halfW - pad} ${-halfD - pad} ${floorplan.width_m + pad * 2} ${floorplan.depth_m + pad * 2}`;
 
   return (
-    <div className="w-72 rounded-2xl border border-slate-700/80 bg-slate-900/90 p-3 shadow-2xl backdrop-blur-md">
-      <div className="mb-2 flex items-center justify-between">
+    <div className="w-72 rounded-2xl border border-white/10 bg-[#090A0D]/85 p-3.5 shadow-architectural backdrop-blur-xl">
+      <div className="mb-2.5 flex items-center justify-between">
         <div>
-          <h3 className="text-xs font-semibold text-white">Plano 2D Interactivo</h3>
-          <p className="text-[10px] text-slate-400">
-            Total: {floorplan.total_area_m2.toFixed(1)} m² · clic para ir
+          <h3 className="text-xs font-semibold text-white">Plano 2D</h3>
+          <p className="font-mono text-[10px] text-[#9BA3B4] tabular-nums">
+            {floorplan.total_area_m2.toFixed(1)} m² · clic para ir
           </p>
         </div>
         <button
           onClick={onClose}
-          className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+          className="rounded-lg p-1 text-[#8891A5] transition hover:bg-white/10 hover:text-white"
           aria-label="Cerrar plano"
         >
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
 
-      <svg viewBox={viewBox} className="w-full rounded-xl bg-slate-950/90 p-1">
+      <svg viewBox={viewBox} className="w-full rounded-xl border border-white/[0.06] bg-[#111319] p-1">
         {floorplan.rooms.map((room) => {
           const points = room.polygon.map((p) => `${p.x},${p.z}`).join(' ');
           const cx =
@@ -45,7 +45,7 @@ export function FloorplanMinimap({
           const cz =
             room.polygon.reduce((sum, p) => sum + p.z, 0) / Math.max(1, room.polygon.length);
           const isSelected = activeRoomId === room.id;
-          const fill = room.color ?? '#0ea5e9';
+          const fill = room.color ?? '#D4AF7A';
 
           return (
             <g
@@ -57,8 +57,8 @@ export function FloorplanMinimap({
               <polygon
                 points={points}
                 fill={fill}
-                fillOpacity={isSelected ? 0.38 : 0.18}
-                stroke={isSelected ? '#ffffff' : fill}
+                fillOpacity={isSelected ? 0.35 : 0.16}
+                stroke={isSelected ? '#F5F6F8' : fill}
                 strokeWidth={isSelected ? 0.14 : 0.08}
               />
               <text
@@ -67,7 +67,7 @@ export function FloorplanMinimap({
                 textAnchor="middle"
                 fontSize="0.46"
                 fontWeight="700"
-                fill="#f8fafc"
+                fill="#F5F6F8"
               >
                 {room.name}
               </text>
@@ -76,7 +76,7 @@ export function FloorplanMinimap({
                 y={cz + 0.42}
                 textAnchor="middle"
                 fontSize="0.38"
-                fill="#cbd5e1"
+                fill="#CBD5E1"
               >
                 {room.area_m2.toFixed(1)} m²
               </text>

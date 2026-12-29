@@ -170,13 +170,13 @@ export function TenantsAndMigrationSection({
           <h2 className="text-lg font-semibold text-white">
             Inmobiliarias (Tenants) y Migración en Modo Espejo
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#8891A5]">
             Solo puedes asignar proveedores con estado <code>is_verified === true</code>.
           </p>
         </div>
         <button
           onClick={() => setShowCreate((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF7A] px-3.5 py-2 text-xs font-semibold text-[#090A0D] hover:bg-[#E5C591]"
         >
           <Plus className="h-4 w-4" />
           Nueva Inmobiliaria
@@ -186,26 +186,26 @@ export function TenantsAndMigrationSection({
       {showCreate && (
         <form
           onSubmit={handleCreateTenant}
-          className="grid gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-5 sm:grid-cols-5"
+          className="grid gap-3 rounded-2xl border border-white/10 bg-[#111319] p-5 sm:grid-cols-5"
         >
           <input
             required
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             placeholder="Nombre comercial"
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
           />
           <input
             required
             value={newSlug}
             onChange={(e) => setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
             placeholder="slug-inmobiliaria"
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
           />
           <select
             value={newPlan}
             onChange={(e) => setNewPlan(e.target.value as TenantPlan)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
           >
             <option value="agent">agent</option>
             <option value="pro">pro</option>
@@ -217,20 +217,20 @@ export function TenantsAndMigrationSection({
             value={newMaxProps}
             onChange={(e) => setNewMaxProps(e.target.value)}
             placeholder="Max props"
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
           />
           <button
             type="submit"
-            className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+            className="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-[#090A0D] hover:bg-emerald-400"
           >
             Crear
           </button>
         </form>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/70">
+      <div className="overflow-x-auto rounded-2xl border border-white/[0.07] bg-[#111319]">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-800 bg-slate-950/60 text-slate-400">
+          <thead className="border-b border-white/[0.07] bg-[#090A0D]/70 text-[#8891A5]">
             <tr>
               <th className="px-4 py-3">Inmobiliaria</th>
               <th className="px-4 py-3">Plan / Cupos</th>
@@ -239,12 +239,12 @@ export function TenantsAndMigrationSection({
               <th className="px-4 py-3 text-right">Migración / Acciones</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/80">
+          <tbody className="divide-y divide-white/[0.06]">
             {tenants.map((t) => (
               <tr key={t.id} className="hover:bg-slate-800/30">
                 <td className="px-4 py-3">
                   <div className="font-semibold text-white">{t.name}</div>
-                  <div className="font-mono text-[11px] text-slate-400">{t.slug}</div>
+                  <div className="font-mono text-[11px] text-[#8891A5]">{t.slug}</div>
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
@@ -253,7 +253,7 @@ export function TenantsAndMigrationSection({
                       onChange={(e) =>
                         patchTenant(t.id, { plan: e.target.value }, 'Plan actualizado.')
                       }
-                      className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-white"
+                      className="rounded border border-white/10 bg-[#090A0D] px-2 py-1 text-white"
                     >
                       <option value="agent">agent</option>
                       <option value="pro">pro</option>
@@ -269,9 +269,9 @@ export function TenantsAndMigrationSection({
                           patchTenant(t.id, { max_active_properties: val }, 'Cupo actualizado.');
                         }
                       }}
-                      className="w-16 rounded border border-slate-700 bg-slate-950 px-2 py-1 font-mono text-white"
+                      className="w-16 rounded border border-white/10 bg-[#090A0D] px-2 py-1 font-mono text-white"
                     />
-                    <span className="text-slate-400">({t.active_properties_count} act.)</span>
+                    <span className="text-[#8891A5]">({t.active_properties_count} act.)</span>
                   </div>
                 </td>
                 <td className="px-4 py-3">
@@ -310,7 +310,7 @@ export function TenantsAndMigrationSection({
                           'Override S3 actualizado.'
                         )
                       }
-                      className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-white"
+                      className="rounded border border-white/10 bg-[#090A0D] px-2 py-1 text-[11px] text-white"
                     >
                       <option value="">S3: Global Default</option>
                       {storageProviders.map((p) => (
@@ -328,7 +328,7 @@ export function TenantsAndMigrationSection({
                           'Override GPU actualizado.'
                         )
                       }
-                      className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-white"
+                      className="rounded border border-white/10 bg-[#090A0D] px-2 py-1 text-[11px] text-white"
                     >
                       <option value="">GPU: Global Default</option>
                       {computeProviders.map((p) => (
@@ -346,7 +346,7 @@ export function TenantsAndMigrationSection({
                           'Override IA actualizado.'
                         )
                       }
-                      className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-white"
+                      className="rounded border border-white/10 bg-[#090A0D] px-2 py-1 text-[11px] text-white"
                     >
                       <option value="">IA: Global Default</option>
                       {aiProviders.map((p) => (
@@ -363,7 +363,7 @@ export function TenantsAndMigrationSection({
                     className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 ${
                       selectedTenant?.id === t.id
                         ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                        : 'border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800'
+                        : 'border-white/10 bg-[#090A0D] text-slate-300 hover:bg-slate-800'
                     }`}
                   >
                     <ArrowLeftRight className="h-3.5 w-3.5" />
@@ -378,17 +378,17 @@ export function TenantsAndMigrationSection({
 
       {/* Asistente Visual de Migración en Modo Espejo */}
       {selectedTenant && (
-        <div className="rounded-2xl border border-sky-500/30 bg-slate-900/90 p-6">
+        <div className="rounded-2xl border border-sky-500/30 bg-[#111319]/90 p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-base font-semibold text-white">
                 Asistente de Migración en Modo Espejo · {selectedTenant.name}
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[#8891A5]">
                 Flujo sin downtime con verificación ETag/SHA-256 y rollback en 1 clic durante 7 días.
               </p>
             </div>
-            <span className="rounded-full border border-sky-500/40 bg-sky-500/10 px-3 py-1 font-mono text-xs text-sky-300">
+            <span className="rounded-full border border-[#D4AF7A]/35 bg-[#D4AF7A]/10 px-3 py-1 font-mono text-xs text-[#E5C591]">
               {selectedTenant.migration_status}
             </span>
           </div>
@@ -406,7 +406,7 @@ export function TenantsAndMigrationSection({
                       ? 'border-sky-400 bg-sky-500/20 text-sky-200'
                       : isDone
                         ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                        : 'border-slate-800 bg-slate-950 text-slate-500'
+                        : 'border-white/[0.07] bg-[#090A0D] text-slate-500'
                   }`}
                 >
                   {idx + 1}. {step}
@@ -421,7 +421,7 @@ export function TenantsAndMigrationSection({
                 <select
                   value={targetStorageId}
                   onChange={(e) => setTargetStorageId(e.target.value)}
-                  className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                  className="rounded-xl border border-white/10 bg-[#090A0D] px-3 py-2 text-xs text-white"
                 >
                   <option value="">Selecciona proveedor S3 destino (verificado)</option>
                   {storageProviders.map((p) => (
@@ -443,7 +443,7 @@ export function TenantsAndMigrationSection({
                       'Dual-write iniciado y sincronización espejo ejecutada.'
                     )
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF7A] px-4 py-2 text-xs font-semibold text-[#090A0D] hover:bg-[#E5C591] disabled:opacity-50"
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5" />
                   Iniciar Dual-Write + Sync
@@ -462,7 +462,7 @@ export function TenantsAndMigrationSection({
                     'Sincronización espejo completada.'
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/20"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4AF7A]/35 bg-[#D4AF7A]/10 px-4 py-2 text-xs font-semibold text-[#E5C591] hover:bg-sky-500/20"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 Re-sincronizar objetos
@@ -492,7 +492,7 @@ export function TenantsAndMigrationSection({
                     'Corte atómico (Cutover) ejecutado. Ventana de rollback activa por 7 días.'
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-[#090A0D] hover:bg-emerald-400"
               >
                 <Zap className="h-3.5 w-3.5" />
                 Corte Atómico (Cutover)
@@ -509,7 +509,7 @@ export function TenantsAndMigrationSection({
                     'Rollback completado: tráfico restaurado al proveedor anterior.'
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-300"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-semibold text-[#090A0D] hover:bg-amber-300"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Rollback en 1 clic ({graceRemainingDays}d restantes)
@@ -526,7 +526,7 @@ export function TenantsAndMigrationSection({
                     'Migración finalizada definitivamente.'
                   )
                 }
-                className="rounded-xl border border-slate-700 px-4 py-2 text-xs text-slate-300 hover:bg-slate-800"
+                className="rounded-xl border border-white/10 px-4 py-2 text-xs text-slate-300 hover:bg-slate-800"
               >
                 Finalizar migración
               </button>
@@ -551,7 +551,7 @@ export function TenantsAndMigrationSection({
           </div>
 
           {liveMigrationInfo && (
-            <pre className="mt-4 max-h-40 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3 text-[11px] text-slate-300">
+            <pre className="mt-4 max-h-40 overflow-auto rounded-xl border border-white/[0.07] bg-[#090A0D] p-3 text-[11px] text-slate-300">
               {JSON.stringify(liveMigrationInfo, null, 2)}
             </pre>
           )}

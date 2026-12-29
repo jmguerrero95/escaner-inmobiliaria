@@ -20,29 +20,29 @@ export function HotspotModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#090A0D]/85 p-4 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl"
+        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-white/10 bg-[#111319] shadow-architectural"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
           <div>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-400">
-              Hotspot HD de Detalle
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#D4AF7A]">
+              Fotografía HD de detalle
             </span>
-            <h3 className="text-base font-bold text-white">{hotspot.label}</h3>
+            <h3 className="mt-0.5 text-base font-semibold text-white">{hotspot.label}</h3>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="rounded-lg p-1.5 text-[#8891A5] transition hover:bg-white/10 hover:text-white"
             aria-label="Cerrar detalle"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="bg-slate-950">
+        <div className="bg-[#090A0D]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={hotspot.url}
@@ -51,7 +51,9 @@ export function HotspotModal({
           />
         </div>
         {hotspot.description && (
-          <p className="px-5 py-3.5 text-sm text-slate-300">{hotspot.description}</p>
+          <p className="border-t border-white/[0.06] px-5 py-3.5 text-sm text-[#9BA3B4]">
+            {hotspot.description}
+          </p>
         )}
       </div>
     </div>

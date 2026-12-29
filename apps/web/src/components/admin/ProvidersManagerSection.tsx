@@ -222,7 +222,7 @@ export function ProvidersManagerSection({
           <h2 className="text-lg font-semibold text-white">
             Gestión de Proveedores Estándar (Vault)
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#8891A5]">
             Mientras <code>is_verified === false</code>, la promoción a Global Default y la
             asignación a inmobiliarias permanecen bloqueadas.
           </p>
@@ -236,7 +236,7 @@ export function ProvidersManagerSection({
               setShowForm(true);
             }
           }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF7A] px-3.5 py-2 text-xs font-semibold text-[#090A0D] transition hover:bg-[#E5C591]"
         >
           {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
           {showForm ? 'Cancelar' : 'Agregar proveedor'}
@@ -246,7 +246,7 @@ export function ProvidersManagerSection({
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 rounded-2xl border border-slate-700 bg-slate-900 p-5"
+          className="space-y-4 rounded-2xl border border-white/10 bg-[#111319] p-5"
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
@@ -256,7 +256,7 @@ export function ProvidersManagerSection({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Cloudflare R2 Europa"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
               />
             </div>
             <div>
@@ -265,7 +265,7 @@ export function ProvidersManagerSection({
                 disabled={Boolean(editingId)}
                 value={type}
                 onChange={(e) => setType(e.target.value as ProviderType)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white disabled:opacity-60"
+                className="w-full rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white disabled:opacity-60"
               >
                 <option value="storage_s3">storage_s3 (R2 / Tigris / B2 / S3)</option>
                 <option value="compute_gpu">compute_gpu (Worker Python)</option>
@@ -281,27 +281,27 @@ export function ProvidersManagerSection({
                 value={endpoint}
                 onChange={(e) => setEndpoint(e.target.value)}
                 placeholder="Endpoint (https://...)"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
               />
               <input
                 required
                 value={bucket}
                 onChange={(e) => setBucket(e.target.value)}
                 placeholder="Bucket"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
               />
               <input
                 required
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
                 placeholder="Region (auto)"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
               />
               <input
                 value={publicBaseUrl}
                 onChange={(e) => setPublicBaseUrl(e.target.value)}
                 placeholder="Public CDN URL (opcional)"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
               />
               <input
                 type="number"
@@ -309,7 +309,7 @@ export function ProvidersManagerSection({
                 value={maxQuotaGb}
                 onChange={(e) => setMaxQuotaGb(e.target.value)}
                 placeholder="Cuota máxima GB"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
               />
             </div>
           )}
@@ -321,7 +321,7 @@ export function ProvidersManagerSection({
                 value={workerUrl}
                 onChange={(e) => setWorkerUrl(e.target.value)}
                 placeholder="Worker URL (http://localhost:8000)"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
               />
               <input
                 type="number"
@@ -329,7 +329,7 @@ export function ProvidersManagerSection({
                 value={maxQuotaJobs}
                 onChange={(e) => setMaxQuotaJobs(e.target.value)}
                 placeholder="Cuota mensual de jobs"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
               />
             </div>
           )}
@@ -341,14 +341,14 @@ export function ProvidersManagerSection({
                 value={endpoint}
                 onChange={(e) => setEndpoint(e.target.value)}
                 placeholder="Endpoint (https://api.openai.com/v1/chat/completions)"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white sm:col-span-2"
+                className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white sm:col-span-2"
               />
               <input
                 required
                 value={modelName}
                 onChange={(e) => setModelName(e.target.value)}
                 placeholder="Modelo"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
               />
               <input
                 type="number"
@@ -356,12 +356,12 @@ export function ProvidersManagerSection({
                 value={maxQuotaJobs}
                 onChange={(e) => setMaxQuotaJobs(e.target.value)}
                 placeholder="Cuota mensual de jobs"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                className="rounded-lg border border-white/10 bg-[#090A0D] px-3 py-2 text-sm text-white"
               />
             </div>
           )}
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+          <div className="rounded-xl border border-white/[0.07] bg-[#090A0D] p-4">
             <div className="mb-2 flex items-center gap-2 text-xs font-medium text-emerald-300">
               <KeyRound className="h-3.5 w-3.5" />
               Secretos encriptados en Supabase Vault{' '}
@@ -375,7 +375,7 @@ export function ProvidersManagerSection({
                   value={accessKey}
                   onChange={(e) => setAccessKey(e.target.value)}
                   placeholder="access_key"
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                  className="rounded-lg border border-white/10 bg-[#111319] px-3 py-2 text-sm text-white"
                 />
                 <input
                   type="password"
@@ -383,7 +383,7 @@ export function ProvidersManagerSection({
                   value={secretKey}
                   onChange={(e) => setSecretKey(e.target.value)}
                   placeholder="secret_key"
-                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                  className="rounded-lg border border-white/10 bg-[#111319] px-3 py-2 text-sm text-white"
                 />
               </div>
             ) : (
@@ -393,7 +393,7 @@ export function ProvidersManagerSection({
                 value={apiToken}
                 onChange={(e) => setApiToken(e.target.value)}
                 placeholder="api_token"
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
+                className="w-full rounded-lg border border-white/10 bg-[#111319] px-3 py-2 text-sm text-white"
               />
             )}
           </div>
@@ -401,16 +401,16 @@ export function ProvidersManagerSection({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-60"
+            className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-[#090A0D] hover:bg-emerald-400 disabled:opacity-60"
           >
             {saving ? 'Guardando en Vault...' : editingId ? 'Actualizar proveedor' : 'Crear proveedor'}
           </button>
         </form>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/70">
+      <div className="overflow-x-auto rounded-2xl border border-white/[0.07] bg-[#111319]">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-800 bg-slate-950/60 text-slate-400">
+          <thead className="border-b border-white/[0.07] bg-[#090A0D]/70 text-[#8891A5]">
             <tr>
               <th className="px-4 py-3 font-medium">Proveedor</th>
               <th className="px-4 py-3 font-medium">Tipo</th>
@@ -419,13 +419,13 @@ export function ProvidersManagerSection({
               <th className="px-4 py-3 text-right font-medium">Acciones</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/80">
+          <tbody className="divide-y divide-white/[0.06]">
             {providers.map((p) => (
               <tr key={p.id} className="hover:bg-slate-800/40">
                 <td className="px-4 py-3">
                   <div className="font-semibold text-white">{p.name}</div>
                   {p.is_global_default && (
-                    <span className="text-[10px] font-medium text-sky-300">★ Global Default</span>
+                    <span className="text-[10px] font-medium text-[#E5C591]">★ Global Default</span>
                   )}
                 </td>
                 <td className="px-4 py-3 font-mono text-slate-300">{p.type}</td>
@@ -449,7 +449,7 @@ export function ProvidersManagerSection({
                   {Array.isArray(
                     (p.last_test_result_json as { checks?: unknown } | null)?.checks
                   ) && (
-                    <ul className="mt-1.5 space-y-0.5 text-[10px] text-slate-400">
+                    <ul className="mt-1.5 space-y-0.5 text-[10px] text-[#8891A5]">
                       {(
                         (p.last_test_result_json as {
                           checks: Array<{ name: string; passed: boolean; detail: string }>;
@@ -467,7 +467,7 @@ export function ProvidersManagerSection({
                     <button
                       onClick={() => runSandboxTest(p.id)}
                       disabled={testingId === p.id}
-                      className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1.5 text-sky-300 hover:bg-sky-500/20 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#D4AF7A]/35 bg-[#D4AF7A]/10 px-2.5 py-1.5 text-[#E5C591] hover:bg-sky-500/20 disabled:opacity-50"
                     >
                       <FlaskConical className="h-3.5 w-3.5" />
                       {testingId === p.id ? 'Probando...' : 'Ejecutar Prueba Aislada'}
@@ -481,7 +481,7 @@ export function ProvidersManagerSection({
                           ? 'Bloqueado: ejecuta primero la Prueba Aislada'
                           : 'Marcar como Global Default'
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-emerald-300 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:border-slate-700 disabled:bg-slate-800 disabled:text-slate-500"
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-emerald-300 hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-slate-800 disabled:text-slate-500"
                     >
                       <Star className="h-3.5 w-3.5" />
                       {p.is_global_default ? 'Default Activo' : 'Marcar como Global Default'}
@@ -489,7 +489,7 @@ export function ProvidersManagerSection({
 
                     <button
                       onClick={() => startEdit(p)}
-                      className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-slate-300 hover:bg-slate-800"
+                      className="rounded-lg border border-white/10 px-2.5 py-1.5 text-slate-300 hover:bg-slate-800"
                     >
                       Editar
                     </button>

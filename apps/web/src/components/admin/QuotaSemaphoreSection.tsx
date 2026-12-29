@@ -24,28 +24,28 @@ const LEVEL_STYLES: Record<
   { bar: string; badge: string; label: string; dot: string }
 > = {
   green: {
-    bar: 'bg-emerald-500',
-    badge: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
-    label: 'Óptimo (<70%)',
+    bar: 'bg-emerald-400',
+    badge: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+    label: 'Óptimo',
     dot: 'bg-emerald-400',
   },
   yellow: {
     bar: 'bg-amber-400',
-    badge: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
-    label: 'Atención (70–85%)',
+    badge: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+    label: 'Atención',
     dot: 'bg-amber-400',
   },
   red: {
     bar: 'bg-rose-500',
-    badge: 'border-rose-500/40 bg-rose-500/10 text-rose-300',
-    label: 'Crítico (>85%)',
+    badge: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+    label: 'Crítico',
     dot: 'bg-rose-400',
   },
   unknown: {
-    bar: 'bg-slate-600',
-    badge: 'border-slate-700 bg-slate-800 text-slate-300',
-    label: 'Sin límite',
-    dot: 'bg-slate-400',
+    bar: 'bg-[#353C4E]',
+    badge: 'border-white/10 bg-white/[0.04] text-[#9BA3B4]',
+    label: 'Ilimitado',
+    dot: 'bg-[#6B7280]',
   },
 };
 
@@ -67,15 +67,15 @@ function QuotaBar({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between text-xs">
-        <span className="text-slate-400">{label}</span>
-        <span className="font-mono text-slate-200">
+      <div className="flex items-center justify-between text-[11px]">
+        <span className="text-[#8891A5]">{label}</span>
+        <span className="font-mono text-[#E5E7EB] tabular-nums">
           {usedText} / {maxText} {percentage !== null ? `(${percentage}%)` : ''}
         </span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.07]">
         <div
-          className={`h-full rounded-full transition-all ${style.bar}`}
+          className={`h-full rounded-full transition-all duration-500 ${style.bar}`}
           style={{ width: `${widthPct}%` }}
         />
       </div>
@@ -86,7 +86,7 @@ function QuotaBar({
 export function QuotaSemaphoreSection({ providers }: { providers: AdminProviderItem[] }) {
   if (providers.length === 0) {
     return (
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-6 text-sm text-slate-400">
+      <div className="rounded-2xl border border-white/[0.07] bg-[#111319] p-6 text-sm text-[#8891A5]">
         No hay proveedores registrados aún. Añade un proveedor S3, GPU o IA en la siguiente sección.
       </div>
     );
@@ -95,21 +95,21 @@ export function QuotaSemaphoreSection({ providers }: { providers: AdminProviderI
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-white">Semáforo de Cuotas e Infraestructura</h2>
-        <div className="flex items-center gap-3 text-xs text-slate-400">
+        <h2 className="text-base font-semibold text-white">Semáforo de Cuotas</h2>
+        <div className="flex items-center gap-4 text-[11px] text-[#8891A5]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /> Verde &lt;70%
+            <span className="h-2 w-2 rounded-full bg-emerald-400" /> &lt;70%
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-400" /> Amarillo 70–85%
+            <span className="h-2 w-2 rounded-full bg-amber-400" /> 70–85%
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-400" /> Rojo &gt;85%
+            <span className="h-2 w-2 rounded-full bg-rose-400" /> &gt;85%
           </span>
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {providers.map((p) => {
           const style = LEVEL_STYLES[p.quota_metrics.overall_level];
           const storage = p.quota_metrics.storage_gb;
@@ -119,32 +119,34 @@ export function QuotaSemaphoreSection({ providers }: { providers: AdminProviderI
           return (
             <article
               key={p.id}
-              className="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-lg"
+              className="rounded-2xl border border-white/[0.07] bg-[#111319] p-5 transition hover:border-white/[0.14]"
             >
-              <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-xs text-slate-400">
-                    <Server className="h-3.5 w-3.5 text-sky-400" />
-                    <span className="uppercase tracking-wider">{p.type}</span>
+                  <div className="flex items-center gap-2">
+                    <Server className="h-3.5 w-3.5 text-[#D4AF7A]" />
+                    <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8891A5]">
+                      {p.type}
+                    </span>
                     {p.is_global_default && (
-                      <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300">
-                        Global Default
+                      <span className="rounded-md bg-[#D4AF7A]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#E5C591]">
+                        DEFAULT
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-1 truncate text-sm font-semibold text-white">{p.name}</h3>
+                  <h3 className="mt-1.5 truncate text-sm font-semibold text-white">{p.name}</h3>
                 </div>
                 <span
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${style.badge}`}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-medium ${style.badge}`}
                 >
                   <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
                   {style.label}
                 </span>
               </div>
 
-              <div className="mt-4 space-y-3">
-                <div className="flex items-start gap-2">
-                  <HardDrive className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+              <div className="mt-5 space-y-3.5">
+                <div className="flex items-start gap-2.5">
+                  <HardDrive className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
                   <div className="w-full">
                     <QuotaBar
                       label="Almacenamiento"
@@ -156,21 +158,21 @@ export function QuotaSemaphoreSection({ providers }: { providers: AdminProviderI
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span className="inline-flex items-center gap-2">
-                    <Network className="h-3.5 w-3.5 text-slate-500" />
-                    Tráfico mensual (egress)
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="inline-flex items-center gap-2.5 text-[#8891A5]">
+                    <Network className="h-3.5 w-3.5 text-[#6B7280]" />
+                    Tráfico mensual
                   </span>
-                  <span className="font-mono text-slate-200">
-                    {egressGb.toFixed(2)} GB ({Math.round(p.current_monthly_egress_mb)} MB)
+                  <span className="font-mono text-[#E5E7EB] tabular-nums">
+                    {egressGb.toFixed(2)} GB
                   </span>
                 </div>
 
-                <div className="flex items-start gap-2">
-                  <Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                <div className="flex items-start gap-2.5">
+                  <Activity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
                   <div className="w-full">
                     <QuotaBar
-                      label="Jobs GPU / IA (mes)"
+                      label="Jobs mensuales"
                       usedText={`${jobs.used}`}
                       maxText={jobs.max !== null ? `${jobs.max}` : '∞'}
                       percentage={jobs.percentage}

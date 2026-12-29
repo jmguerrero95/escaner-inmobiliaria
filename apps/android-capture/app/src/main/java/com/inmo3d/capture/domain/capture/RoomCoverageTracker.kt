@@ -23,7 +23,7 @@ class RoomCoverageTracker(private val cellSizeMeters: Double = 0.5) {
         rooms.add(
             RoomAnchor(
                 roomId = "room-1",
-                label = "Habitación 1",
+                label = "Sala",
                 doorwayPose = null,
                 timestampNs = 0L
             )
@@ -36,16 +36,28 @@ class RoomCoverageTracker(private val cellSizeMeters: Double = 0.5) {
 
     fun allRooms(): List<RoomAnchor> = rooms.toList()
 
-    fun markNewRoom(doorwayPose: Pose6Dof?, timestampNs: Long): RoomAnchor {
+    fun markNewRoom(
+        doorwayPose: Pose6Dof?,
+        timestampNs: Long,
+        customLabel: String? = null
+    ): RoomAnchor {
         val nextIdx = rooms.size + 1
+        val label = customLabel?.trim()?.takeIf { it.isNotEmpty() } ?: "Habitación $nextIdx"
         val anchor = RoomAnchor(
             roomId = "room-$nextIdx",
-            label = "Habitación $nextIdx",
+            label = label,
             doorwayPose = doorwayPose,
             timestampNs = timestampNs
         )
         rooms.add(anchor)
         return anchor
+    }
+
+    fun renameCurrentRoom(newLabel: String) {
+        val clean = newLabel.trim()
+        if (clean.isEmpty() || rooms.isEmpty()) return
+        val last = rooms.last()
+        rooms[rooms.lastIndex] = last.copy(label = clean)
     }
 
     fun recordPosition(position: Vector3) {
@@ -62,7 +74,7 @@ class RoomCoverageTracker(private val cellSizeMeters: Double = 0.5) {
         rooms.add(
             RoomAnchor(
                 roomId = "room-1",
-                label = "Habitación 1",
+                label = "Sala",
                 doorwayPose = null,
                 timestampNs = 0L
             )
